@@ -54,6 +54,8 @@ class MainActivity : Activity(), Shell {
         show(logo)
         logo.appear()
         if (withIntro) playGlitch()
+        Modes.holding = true
+        Modes.lock(this)
         val began = SystemClock.uptimeMillis()
         thread {
             val error = runCatching {
@@ -180,6 +182,8 @@ class MainActivity : Activity(), Shell {
     // Écrans de démarrage et d'erreur
 
     private fun showError(message: Int) {
+        Modes.holding = false
+        Modes.pause(this)
         val logo = LogoView(this)
         val row = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -222,6 +226,8 @@ class MainActivity : Activity(), Shell {
             val corners = view.dp(20)     // coins arrondis de l'écran
             view.setPadding(maxOf(used.left, corners), used.top, maxOf(used.right, corners), used.bottom)
             desk?.keyboard(keyboard(insets))
+            // Certains téléphones remettent les barres après un message ou une question d'Android.
+            if (insets.isVisible(WindowInsets.Type.statusBars()) || insets.isVisible(WindowInsets.Type.navigationBars())) view.postDelayed(::hideBars, 150)
             WindowInsets.CONSUMED
         }
         stage.setWindowInsetsAnimationCallback(object : WindowInsetsAnimation.Callback(DISPATCH_MODE_STOP) {
@@ -261,7 +267,7 @@ class MainActivity : Activity(), Shell {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) return
         hideBars()
-        if (desk != null) Modes.lock(this)
+        Modes.lock(this)
     }
 
     override fun onStart() {
@@ -270,11 +276,13 @@ class MainActivity : Activity(), Shell {
     }
 
     override fun onStop() {
-        desk?.let { it.active(false); Modes.leave(this) }
+        desk?.active(false)
+        Modes.leave(this)
         super.onStop()
     }
 
     override fun onDestroy() {
+        Modes.holding = false
         desk?.closeAll()
         Bus.stop()
         KeepAlive.stop(this)

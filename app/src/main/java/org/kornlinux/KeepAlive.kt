@@ -123,11 +123,17 @@ object Modes {
     /** La question d'Android a déjà été posée pour cette visite : ne pas insister après un refus. */
     private var asked = false
     private var shizukuAsked = false
+    /** L'accueil est là : avant lui, « Réglages » n'existe pas encore, et dire comment sortir n'aurait pas de sens. */
+    private var atHome = false
+    /** Du logo à la fermeture. Faux si le démarrage échoue : rien ne doit retenir l'utilisateur sur cet écran. */
+    var holding = false
 
     /** KornLinux passe devant : applique les modes choisis. */
     fun enter(shell: Shell) {
+        atHome = true
         focus(shell, shell.options.focus)
         lock(shell)
+        if (isLocked(shell.activity)) explain(shell)
         Performance.open(shell)
         suggestBattery(shell)
     }
@@ -170,7 +176,7 @@ object Modes {
      */
     fun lock(shell: Shell) {
         val activity = shell.activity
-        if (!shell.options.locked || !activity.hasWindowFocus()) return
+        if (!holding || !shell.options.locked || !activity.hasWindowFocus()) return
         when (Performance.state(activity)) {
             Performance.State.READY -> if (!isLocked(activity) || !Performance.isGuarding) Performance.guard(shell) { error ->
                 if (error != null) shell.linux.log("Verrouillé, Shizuku : $error")
@@ -191,7 +197,7 @@ object Modes {
         asked = true
         // Android refuse tant que KornLinux n'est pas vraiment devant.
         later(shell, 500) {
-            if (!shell.options.locked) return@later
+            if (!holding || !shell.options.locked) return@later
             runCatching { shell.activity.startLockTask() }.onFailure { shell.linux.log("Verrouillé : $it") }
             remind(shell, 60)
         }
@@ -207,7 +213,7 @@ object Modes {
     /** Dit une seule fois comment sortir. */
     private fun explain(shell: Shell) {
         val store = state(shell.activity)
-        if (store.getBoolean("sortie expliquée", false)) return
+        if (!atHome || store.getBoolean("sortie expliquée", false)) return
         store.edit().putBoolean("sortie expliquée", true).apply()
         shell.notice(shell.activity.getString(R.string.settings_locked_reminder), shell.activity.getString(R.string.settings_ok))
     }
