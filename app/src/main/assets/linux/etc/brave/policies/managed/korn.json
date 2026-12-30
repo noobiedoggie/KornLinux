@@ -1,5 +1,12 @@
 {
   "CommandLineFlagSecurityWarningsEnabled": false,
   "BackgroundModeEnabled": false,
-  "DefaultBrowserSettingEnabled": false
+  "DefaultBrowserSettingEnabled": false,
+  "BraveRewardsDisabled": true,
+  "BraveVPNDisabled": true,
+  "BraveTalkDisabled": true,
+  "BraveNewsDisabled": true,
+  "BraveP3AEnabled": false,
+  "BraveStatsPingEnabled": false,
+  "BraveWebDiscoveryEnabled": false
 }

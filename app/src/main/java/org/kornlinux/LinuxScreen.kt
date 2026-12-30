@@ -465,8 +465,8 @@ class LinuxScreen(shell: Shell, app: App, private var argument: String?) : Scree
         /** Ce qu'il faut à tout logiciel à fenêtres, en plus de ses propres paquets. */
         val PACKAGES = arrayOf("xkb-data", "openbox", "dbus-daemon", "dbus-x11", "adwaita-icon-theme", "fonts-dejavu-core", "fonts-noto-color-emoji")
 
-        /** Largeur d'une page de Brave en plein écran, comme dans Navigateur. */
-        private const val BROWSER_WIDTH = 1280f
+        /** Largeur de Brave en plein écran : sa barre de côté retirée, une page garde les 1280 de Navigateur. */
+        private const val BROWSER_WIDTH = 1332f
         /** Hauteur, en dp, où un logiciel met les boutons de sa fenêtre. */
         private const val TITLE = 64
 
