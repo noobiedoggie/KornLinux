@@ -92,6 +92,8 @@ class LinuxScreen(shell: Shell, app: App, private var argument: String?) : Scree
     }
 
     init {
+        // Ailleurs, comme dans VS Code, on tape surtout du code : rien à corriger.
+        if (isClaude || app.id == Apps.BRAVE.id) picture.keyboardOptions = KeyboardService.PROSE
         addView(gestures)
         addView(frozen.apply { scaleType = ImageView.ScaleType.FIT_XY; visibility = GONE }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(loading.apply { show(app) }, LayoutParams(dp(76), dp(76), Gravity.CENTER))
@@ -344,6 +346,7 @@ class LinuxScreen(shell: Shell, app: App, private var argument: String?) : Scree
     /** Un champ de texte de Linux vient de prendre ou de perdre la main. */
     fun onTextField(active: Boolean) {
         fieldActive = active
+        picture.tellKeyboard(KeyboardService.MOVED)
         // Un champ activé sans toucher, comme au lancement ou au changement de page, n'ouvre pas le clavier tout seul.
         if (active) keyboardWanted = SystemClock.uptimeMillis() - lastTap < 700
         followField()
@@ -372,7 +375,7 @@ class LinuxScreen(shell: Shell, app: App, private var argument: String?) : Scree
         return point
     }
 
-    private fun click(button: Int) { picture.sendButton(button, true); picture.sendButton(button, false) }
+    private fun click(button: Int) { picture.sendButton(button, true); picture.sendButton(button, false); picture.tellKeyboard(KeyboardService.MOVED) }
 
     /** Fait défiler de ([dx], [dy]) points du téléphone ; un cran de molette vaut environ 53 points de Linux. */
     private fun scroll(dx: Float, dy: Float) = picture.scroll(dx * 120 / (53 * zoom), dy * 120 / (53 * zoom))

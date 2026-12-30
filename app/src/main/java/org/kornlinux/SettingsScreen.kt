@@ -33,6 +33,7 @@ import android.widget.RadioButton
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import java.io.File
 import java.time.LocalDate
 import java.util.Date
 import kotlin.concurrent.thread
@@ -141,6 +142,11 @@ class SettingsScreen(shell: Shell, app: App, argument: String?) : Screen(shell, 
             if (it) SmallKeyboard.activate(shell) else SmallKeyboard.stop(shell)
         }
         if (options.smallKeyboard && !SmallKeyboard.isActive(context)) main.row(s(R.string.settings_keyboard_waiting)) { SmallKeyboard.activate(shell) }
+        if (options.smallKeyboard) {
+            main.toggle(R.string.settings_correction, s(R.string.settings_correction_detail), options.correction) { options.correction = it; refresh() }
+            val kept = File(context.filesDir, KeyboardService.KEPT)
+            if (options.correction && kept.exists()) main.row(s(R.string.settings_correction_forget), s(R.string.settings_correction_forget_detail)) { kept.delete(); refresh() }
+        }
         main.row(s(R.string.settings_exit), s(R.string.settings_exit_detail), ::exit)
 
         main.group(R.string.settings_about)
@@ -414,6 +420,7 @@ class SettingsScreen(shell: Shell, app: App, argument: String?) : Screen(shell, 
             License("Termux:X11 13d796d", R.string.settings_license_x11, R.raw.license_gpl3, "https://github.com/termux/termux-x11"),
             License("X.Org", R.string.settings_license_xorg, R.raw.license_xorg, "https://gitlab.freedesktop.org/xorg/xserver"),
             License("Ubuntu 24.04", R.string.settings_license_ubuntu, null, "https://ubuntu.com/legal/intellectual-property-policy"),
+            License("Mots : wordfreq 3.1.1, wfrench 1.2.7, SCOWL 2020.12.07", R.string.settings_license_words, R.raw.license_words, "https://github.com/rspeer/wordfreq"),
             License("Inter", R.string.settings_license_inter, R.raw.license_inter, "https://github.com/rsms/inter"),
             License("JetBrains Mono", R.string.settings_license_mono, R.raw.license_jetbrains_mono, "https://github.com/JetBrains/JetBrainsMono"),
             License("Shizuku API 13.1.5", R.string.settings_license_shizuku, R.raw.license_shizuku, "https://github.com/RikkaApps/Shizuku-API"),

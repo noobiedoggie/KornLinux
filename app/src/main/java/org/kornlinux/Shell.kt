@@ -78,6 +78,9 @@ class Options(context: Context) {
     /** Le clavier de KornLinux, plus bas que celui du téléphone. */
     var smallKeyboard by flag("petit clavier", true)
 
+    /** Le petit clavier corrige les fautes de frappe. Lu par [KeyboardService], dans son processus. */
+    var correction by flag("correction", true)
+
     /** L'avertissement sur l'isolation de Claude a été lu. */
     var isolationSeen by flag("isolation", false)
 

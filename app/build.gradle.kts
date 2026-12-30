@@ -19,8 +19,8 @@ android {
         minSdk = 30
         // À partir de 29, Android interdit de lancer des programmes installés après coup.
         targetSdk = 28
-        versionCode = 9
-        versionName = "1.1.2"
+        versionCode = 10
+        versionName = "1.1.3"
         ndk { abiFilters += abi }
     }
     signingConfigs {
@@ -62,4 +62,5 @@ dependencies {
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
+    testImplementation("junit:junit:4.13.2")
 }

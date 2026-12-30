@@ -9,6 +9,10 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.inputmethodservice.InputMethodService
+import android.os.Bundle
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
 import android.os.SystemClock
 import android.text.InputType
 import android.util.SparseArray
@@ -19,7 +23,9 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputMethodManager
+import java.io.File
 import java.util.Locale
 
 /**
@@ -30,6 +36,79 @@ class KeyboardService : InputMethodService(), KeysView.Listener {
     private var keys: KeysView? = null
     private val info get() = currentInputEditorInfo
 
+    // Correction
+
+    private enum class Field { NONE, ANDROID, LINUX }
+    private var field = Field.NONE
+    private var typing: Typing? = null
+    private val worker by lazy { Handler(HandlerThread("correction").apply { start() }.looper) }
+    private val main = Handler(Looper.getMainLooper())
+    private val keptFile by lazy { File(filesDir, KEPT) }
+
+    override fun onCreate() {
+        super.onCreate()
+        worker.post {
+            runCatching { Typing(Speller(resources.openRawResource(R.raw.words).use { it.readBytes() }), readKept()) }
+                .onSuccess { main.post { typing = it } }
+        }
+    }
+
+    override fun onDestroy() { worker.looper.quitSafely(); super.onDestroy() }
+
+    private fun readKept() = runCatching { keptFile.readLines().filter { it.isNotEmpty() }.toSet() }.getOrDefault(emptySet())
+
+    /** Les champs où corriger : du texte ordinaire. Ni mot de passe, ni adresse, ni code, ni ce qui le refuse. */
+    private fun fieldOf(info: EditorInfo?): Field {
+        val type = info?.inputType ?: return Field.NONE
+        @Suppress("DEPRECATION") // Le réglage se change dans l'autre processus : il faut le relire.
+        if (!getSharedPreferences("reglages", MODE_MULTI_PROCESS).getBoolean("correction", true)) return Field.NONE
+        if (info.privateImeOptions == PROSE) return Field.LINUX
+        val plain = type and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT && type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS == 0
+        return if (plain && type and InputType.TYPE_MASK_VARIATION in TEXTS) Field.ANDROID else Field.NONE
+    }
+
+    /** Montre sur la barre d'espace ce qu'elle va écrire. */
+    private fun preview() {
+        val typing = typing.takeIf { field != Field.NONE }
+        val word = typing?.word
+        val view = keys ?: return
+        // Un mot de passe est un premier mot : dans une appli Linux, qui ne dit pas ce qu'est son champ, il n'est pas montré.
+        if (word == null || field == Field.LINUX && typing.isFirst) return view.preview(null)
+        val guess = typing.guess(view.azerty) ?: return
+        worker.post { guess().let { main.post { if (typing.word == word) view.preview(it) } } }
+    }
+
+    /** Remplace un mot déjà écrit. Faux si le champ ne contient pas ce qui était attendu : rien n'est alors changé. */
+    private fun apply(edit: Typing.Edit): Boolean {
+        val target = currentInputConnection ?: return false
+        if (field == Field.LINUX) {
+            val same = edit.old.commonPrefixWith(edit.new).length
+            target.beginBatchEdit()
+            if (same < edit.old.length) target.deleteSurroundingText(edit.old.length - same, 0)
+            if (same < edit.new.length) target.commitText(edit.new.substring(same), 1)
+            target.endBatchEdit()
+            return true
+        }
+        val before = target.getTextBeforeCursor(edit.old.length + 1, 0)?.toString() ?: return false
+        // Des espaces insécables à la place des nôtres : certains éditeurs de sites les changent.
+        val real = before.replace('\u00a0', ' ')
+        if (!real.endsWith(edit.old) || real.length > edit.old.length && real.first().isLetterOrDigit()) return false
+        val text = target.getExtractedText(ExtractedTextRequest(), 0)
+        target.beginBatchEdit()
+        if (text != null && text.selectionStart == text.selectionEnd) {
+            val end = text.startOffset + text.selectionStart
+            target.setComposingRegion(end - edit.old.length, end)
+        } else target.deleteSurroundingText(edit.old.length, 0)
+        target.commitText(edit.new, 1)
+        target.endBatchEdit()
+        return true
+    }
+
+    private fun moved() { typing?.moved(); keys?.preview(null) }
+
+    /** KornLinux prévient : le doigt a touché l'écran Linux, le curseur n'est plus où il était. */
+    override fun onAppPrivateCommand(action: String?, data: Bundle?) { if (action == MOVED) moved() }
+
     override fun onCreateInputView(): View = KeysView(this, this).also { keys = it }
     override fun onEvaluateFullscreenMode() = false
 
@@ -37,6 +116,8 @@ class KeyboardService : InputMethodService(), KeysView.Listener {
         super.onStartInput(attribute, restarting)
         val from = attribute?.packageName ?: return
         if (from != packageName && attribute.inputType != InputType.TYPE_NULL) switchToPreviousInputMethod()
+        field = fieldOf(attribute)
+        if (restarting) moved() else { typing?.reset(); keys?.preview(null) }
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
@@ -44,6 +125,8 @@ class KeyboardService : InputMethodService(), KeysView.Listener {
         // La barre d'Android sous les claviers prendrait de la place pour rien : la touche « fermer » est déjà là.
         window.window?.insetsController?.hide(WindowInsets.Type.navigationBars() or WindowInsets.Type.captionBar())
         if (!restarting) keys?.reset()
+        // « Oublier les mots gardés », dans Réglages, efface le fichier.
+        typing?.let { if (it.kept.isNotEmpty() && !keptFile.exists()) it.forget() }
         capitals()
     }
 
@@ -70,7 +153,18 @@ class KeyboardService : InputMethodService(), KeysView.Listener {
     override fun onText(text: String, control: Boolean) {
         val code = if (control) MAP.getEvents(text.lowercase().toCharArray())?.firstOrNull { !KeyEvent.isModifierKey(it.keyCode) }?.keyCode else null
         if (code != null) return onKey(code, control = true, shift = false)
-        currentInputConnection?.commitText(text, 1)
+        val typing = typing.takeIf { field != Field.NONE }
+        if (text == " " && typing != null) {
+            val edit = typing.space(keys?.azerty == true)
+            if (edit == null || !apply(edit)) {
+                if (edit != null) typing.moved()
+                currentInputConnection?.commitText(text, 1)
+            }
+        } else {
+            currentInputConnection?.commitText(text, 1)
+            typing?.add(text)
+        }
+        preview()
         capitals()
     }
 
@@ -78,7 +172,7 @@ class KeyboardService : InputMethodService(), KeysView.Listener {
         val options = info?.imeOptions ?: 0
         val action = options and EditorInfo.IME_MASK_ACTION
         val acts = options and EditorInfo.IME_FLAG_NO_ENTER_ACTION == 0 && action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED
-        if (acts && !control && !shift) currentInputConnection?.performEditorAction(action)
+        if (acts && !control && !shift) { typing?.reset(); keys?.preview(null); currentInputConnection?.performEditorAction(action) }
         else onKey(KeyEvent.KEYCODE_ENTER, control, shift)
         capitals()
     }
@@ -86,6 +180,12 @@ class KeyboardService : InputMethodService(), KeysView.Listener {
     /** Les logiciels Linux ne lisent pas l'état de Ctrl et de Maj dans l'événement : elles sont enfoncées pour de vrai. */
     override fun onKey(code: Int, control: Boolean, shift: Boolean) {
         val target = currentInputConnection ?: return
+        if (code == KeyEvent.KEYCODE_DEL && !control && !shift && field != Field.NONE) {
+            // Juste après une correction : rend le mot tapé, et le garde pour toujours.
+            val edit = typing?.erase()
+            if (edit != null && apply(edit)) { saveKept(); return preview() }
+            preview()
+        } else if (code == KeyEvent.KEYCODE_ENTER && !control) { typing?.reset(); keys?.preview(null) } else moved()
         val now = SystemClock.uptimeMillis()
         val state = (if (control) KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON else 0) or (if (shift) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0)
         fun send(action: Int, key: Int) = target.sendKeyEvent(KeyEvent(now, now, action, key, 0, state, KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
@@ -97,10 +197,24 @@ class KeyboardService : InputMethodService(), KeysView.Listener {
         held.reversed().forEach { send(KeyEvent.ACTION_UP, it) }
     }
 
+    private fun saveKept() {
+        val words = typing?.kept?.toList()?.takeLast(500) ?: return
+        worker.post { runCatching { keptFile.writeText(words.joinToString("\n")) } }
+    }
+
     override fun onHide() = requestHideSelf(0)
     override fun onPhoneKeyboard() { if (!switchToPreviousInputMethod()) getSystemService(InputMethodManager::class.java).showInputMethodPicker() }
 
-    private companion object { val MAP: KeyCharacterMap = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD) }
+    companion object {
+        private val MAP: KeyCharacterMap = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD)
+        private val TEXTS = listOf(InputType.TYPE_TEXT_VARIATION_NORMAL, InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT, InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE,
+            InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE, InputType.TYPE_TEXT_VARIATION_EMAIL_SUBJECT)
+        /** Marque des champs Linux où l'on écrit des phrases : Claude et Brave. */
+        const val PROSE = "org.kornlinux.PHRASES"
+        const val MOVED = "org.kornlinux.TOUCHE"
+        /** Les mots rendus par la touche Effacer, un par ligne. Ils ne quittent pas le téléphone. */
+        const val KEPT = "mots-gardes.txt"
+    }
 }
 
 /** Les touches, dessinées d'un seul coup : une seule vue, rien à remettre en page pendant la frappe. */
@@ -122,7 +236,9 @@ class KeysView(context: Context, private val listener: Listener) : View(context)
     private class Press(var key: Key, var x: Float) { var done = false; var picked = -1; val since = SystemClock.uptimeMillis() }
 
     private val store = context.getSharedPreferences("clavier", Context.MODE_PRIVATE)
-    private var azerty = store.getBoolean("azerty", Locale.getDefault().language == "fr")
+    var azerty = store.getBoolean("azerty", Locale.getDefault().language == "fr")
+        private set
+    private var preview: String? = null
     private var page = 0
     private var shift = false
     private var shiftByHand = false
@@ -215,6 +331,9 @@ class KeysView(context: Context, private val listener: Listener) : View(context)
         if (page != 0) { page = 0; build() } else invalidate()
     }
 
+    /** Ce que la barre d'espace va écrire à la place du mot tapé. */
+    fun preview(text: String?) { if (preview != text) { preview = text; invalidate() } }
+
     /** Le champ attend une majuscule. */
     fun suggestCapital() { if (!shift && !locked) { shift = true; shiftByHand = false; invalidate() } }
 
@@ -249,8 +368,15 @@ class KeysView(context: Context, private val listener: Listener) : View(context)
             canvas.restore()
             return
         }
-        paint.color = if (key.kind == Kind.SPACE) Ui.GREY else ink
         val big = minOf(key.face.height() * 0.6f, dp(19).toFloat())
+        val preview = preview
+        if (key.kind == Kind.SPACE && preview != null) {
+            paint.color = Color.WHITE
+            paint.textSize = big * 0.85f
+            val wide = paint.measureText(preview)
+            return text(canvas, preview, x, y, big * 0.85f * minOf(1f, (key.face.width() - dp(16)) / wide))
+        }
+        paint.color = if (key.kind == Kind.SPACE) Ui.GREY else ink
         text(canvas, if (key.kind == Kind.TEXT) shown(key.label) else key.label, x, y, if (key.kind == Kind.TEXT) big else big * 0.68f)
         if (key.extras.isNotEmpty()) {
             paint.color = HINT

@@ -14,12 +14,14 @@ tools/build-proot.sh          # moteur PRoot
 tools/build-rootfs.py         # système Ubuntu
 tools/build-x11.sh            # écran graphique
 tools/build-im.sh             # clavier et fenêtres des logiciels Linux
+tools/build-words.py          # mots de la correction (déjà dans Git, à refaire seulement s'ils changent)
 ./gradlew :app:assembleRelease
 ```
 
 L'APK est dans `app/build/outputs/apk/release/`.
 
 `node tools/test-computer.js` vérifie que les sites voient un ordinateur dans Navigateur (il faut Playwright).
+`./gradlew :app:testReleaseUnitTest` vérifie la correction automatique.
 
 ## Signature
 
@@ -47,6 +49,7 @@ Dans `app/src/main/java/org/kornlinux/` :
 | `KeepAlive.kt`, `Performance.kt` | Travail en arrière-plan, modes, menus d'Android bloqués, Shizuku |
 | `ProcessLimit.kt` | Limite de 32 programmes d'Android : prévenir et la faire lever |
 | `KeyboardService.kt`, `SmallKeyboard.kt` | Petit clavier, dans son propre processus, et son activation |
+| `Typing.kt`, `Speller.kt` | Correction automatique du petit clavier, en français et en anglais |
 | `GestureLayer.kt`, `LogoView.kt` | Gestes au doigt, logo K |
 
 Ailleurs :
@@ -61,4 +64,4 @@ Ailleurs :
 ## Licences
 
 PRoot : GPL 2. Termux:X11 : GPL 3, qui s'applique donc à tout APK partagé. Modules Termux : Apache 2.0. Shizuku : Apache 2.0.
-Inter et JetBrains Mono : OFL 1.1. Ubuntu : licences de chaque paquet, dans `/usr/share/doc`. À vérifier avant tout partage public.
+Inter et JetBrains Mono : OFL 1.1. Mots de la correction : CC BY-SA 4.0, GPL 2 et SCOWL. Ubuntu : licences de chaque paquet, dans `/usr/share/doc`. À vérifier avant tout partage public.

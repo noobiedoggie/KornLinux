@@ -70,6 +70,8 @@ public class LorieView extends FrameLayout {
     private float inputSourceLeft = 0.f, inputSourceTop = 0.f;
     private float inputSourceWidth = 0.f, inputSourceHeight = 0.f;
     boolean commitedText = false;
+    /** KornLinux : ce que le clavier doit savoir de cet écran. */
+    public String keyboardOptions = null;
     private final InputConnection mConnection = new BaseInputConnection(this, false) {
         private CharSequence currentComposingText = null;
 
@@ -588,6 +590,7 @@ public class LorieView extends FrameLayout {
     @Override
     public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
         outAttrs.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | InputType.TYPE_TEXT_VARIATION_NORMAL;
+        outAttrs.privateImeOptions = keyboardOptions;
         outAttrs.actionLabel = "↵";
         // Note that IME_ACTION_NONE cannot be used as that makes it impossible to input newlines using the on-screen
         // keyboard on Android TV (see https://github.com/termux/termux-app/issues/221).
@@ -635,6 +638,9 @@ public class LorieView extends FrameLayout {
     @FastNative private static native int getServerUid(long ptr);
     @CriticalNative private static native boolean connected(long ptr);
     @FastNative private static native void startLogcat(long ptr, int fd);
+
+    /** Envoie un mot au clavier, s'il est ouvert ici. */
+    public void tellKeyboard(String action) { mIMM.sendAppPrivateCommand(this, action, null); }
 
     /** Bouge le pointeur au point x, y de l'écran Linux. */
     public void movePointer(float x, float y) { sendMouseEvent(mNativeContext, x, y, BUTTON_NONE, false, false); }

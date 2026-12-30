@@ -123,10 +123,14 @@
     <string name="settings_locked_shizuku_detail">Sans l’appli gratuite Shizuku, Android demande confirmation à chaque ouverture, et sa barre peut encore apparaître un instant.</string>
     <string name="settings_keyboard">Petit clavier</string>
     <string name="settings_keyboard_detail">Le clavier de KornLinux : un tiers de l’écran, avec Ctrl et les flèches. Appui long sur une lettre : ses accents. Appui long sur Espace : AZERTY ou QWERTY. Il ne sert que dans KornLinux.</string>
+    <string name="settings_correction">Correction automatique</string>
+    <string name="settings_correction_detail">Le petit clavier corrige les fautes de frappe et les accents, en français et en anglais, quand tu tapes un espace. La barre d’espace montre le mot corrigé. Effacer juste après rend ton mot, et le retient.</string>
+    <string name="settings_correction_forget">Oublier les mots retenus</string>
+    <string name="settings_correction_forget_detail">Ceux que tu as gardés avec la touche Effacer. Ils restent dans ce téléphone.</string>
     <string name="settings_keyboard_waiting">Pas encore choisi. Touche ici pour l’utiliser.</string>
     <string name="settings_keyboard_ready">Un clavier plus petit est prêt.</string>
     <string name="settings_keyboard_use">Utiliser</string>
-    <string name="settings_keyboard_question">Android va afficher ses claviers : active KornLinux, puis reviens ici et choisis-le. Android prévient qu’un clavier peut lire ce que tu tapes ; celui-ci n’enregistre et n’envoie rien.</string>
+    <string name="settings_keyboard_question">Android va afficher ses claviers : active KornLinux, puis reviens ici et choisis-le. Android prévient qu’un clavier peut lire ce que tu tapes ; celui-ci n’envoie rien, et ne retient que les mots que tu refuses de corriger.</string>
     <string name="settings_exit">Quitter KornLinux</string>
     <string name="settings_exit_detail">Ferme toutes les applis et rend le téléphone à Android.</string>
     <string name="settings_exit_question">Quitter KornLinux ? Toutes ses applis vont se fermer.</string>
@@ -148,6 +152,7 @@
     <string name="settings_license_x11">L’écran des logiciels à fenêtres. Licence GPL 3.</string>
     <string name="settings_license_xorg">Le serveur graphique et ses bibliothèques. Licences MIT et proches.</string>
     <string name="settings_license_ubuntu">Le système Linux. Chaque logiciel garde sa licence, dans le dossier /usr/share/doc. Ubuntu est une marque de Canonical.</string>
+    <string name="settings_license_words">Les mots de la correction. Licences CC BY-SA 4.0, GPL 2 ou plus récente, et SCOWL.</string>
     <string name="settings_license_inter">La police de l’interface. Licence OFL 1.1.</string>
     <string name="settings_license_mono">La police du terminal. Licence OFL 1.1.</string>
     <string name="settings_license_shizuku">Pour les modes Performances et Verrouillé. Licence MIT.</string>

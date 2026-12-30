@@ -134,7 +134,7 @@ object Backup {
             add(HEADER, JSONObject().put("version", 1).put("size", total).toString().byteInputStream())
             add(OPTIONS, JSONObject().put("taille", options.size).put("net", options.sharp).put("performances", options.performance)
                 .put("concentration", options.focus).put("bloque", options.locked)
-                .put("petit clavier", options.smallKeyboard).put("programmes", options.unlimited).toString().byteInputStream())
+                .put("petit clavier", options.smallKeyboard).put("correction", options.correction).put("programmes", options.unlimited).toString().byteInputStream())
             File(context.filesDir, "applis.json").takeIf { it.exists() }?.let { add(APPS, it.inputStream()) }
             File(context.filesDir, "icones").listFiles().orEmpty().filter { it.name.matches(ICON) }.forEach { add(ICONS + it.name, it.inputStream()) }
 
@@ -332,6 +332,7 @@ object Backup {
             options.focus = it.optBoolean("concentration", options.focus)
             options.locked = it.optBoolean("bloque", options.locked)
             options.smallKeyboard = it.optBoolean("petit clavier", options.smallKeyboard)
+            options.correction = it.optBoolean("correction", options.correction)
             options.unlimited = it.optBoolean("programmes", options.unlimited)
         }
         content.apps.forEach { app ->
