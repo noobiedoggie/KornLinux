@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fenêtres normales en plein écran sans cadre ; les boîtes de dialogue gardent une barre pour être déplacées et fermées. -->
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <focus><focusNew>yes</focusNew><focusLast>yes</focusLast><followMouse>no</followMouse></focus>
+  <placement><policy>Smart</policy><center>yes</center></placement>
+  <theme>
+    <name>Onyx</name>
+    <titleLayout>LC</titleLayout>
+    <animateIconify>no</animateIconify>
+    <font place="ActiveWindow"><name>sans</name><size>@TAILLE@</size></font>
+    <font place="InactiveWindow"><name>sans</name><size>@TAILLE@</size></font>
+  </theme>
+  <desktops><number>1</number><popupTime>0</popupTime></desktops>
+  <resize><drawContents>yes</drawContents><popupShow>Never</popupShow></resize>
+  <keyboard />
+  <mouse>
+    <context name="Client"><mousebind button="Left" action="Press"><action name="Focus" /><action name="Raise" /></mousebind></context>
+    <context name="Titlebar">
+      <mousebind button="Left" action="Press"><action name="Focus" /><action name="Raise" /></mousebind>
+      <mousebind button="Left" action="Drag"><action name="Move" /></mousebind>
+    </context>
+    <context name="Close"><mousebind button="Left" action="Click"><action name="Close" /></mousebind></context>
+  </mouse>
+  <applications>
+    <application type="normal"><decor>no</decor><maximized>yes</maximized></application>
+  </applications>
+</openbox_config>

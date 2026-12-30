@@ -1,0 +1,8 @@
+#!/bin/bash
+# Ouvre une adresse ou un fichier dans KornLinux.
+case "$1" in
+  *://*|mailto:*) target=$1 ;;
+  *) target=$(realpath -- "$1") || exit 2 ;;
+esac
+[ -p /tmp/korn-bus ] || exit 3
+printf 'ouvrir %s\n' "${target//$'\n'/}" > /tmp/korn-bus

@@ -1,0 +1,9 @@
+.gradle/
+build/
+.cxx/
+.kotlin/
+local.properties
+keystore.properties
+*.jks
+app/src/main/jniLibs/
+rootfs.bin

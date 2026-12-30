@@ -1,0 +1,59 @@
+<resources>
+    <string name="catalog_search">Chercher une appli</string>
+    <string name="catalog_sites">Sites</string>
+    <string name="catalog_tools">Outils</string>
+    <string name="catalog_software">Logiciels</string>
+    <string name="catalog_present">Déjà dans Linux</string>
+    <string name="catalog_present_text">Déjà installé</string>
+    <string name="catalog_command">Ajouter la commande %s</string>
+    <string name="catalog_nothing">Rien trouvé.</string>
+    <string name="catalog_size">Jusqu’à %s</string>
+    <string name="catalog_install">Installer</string>
+    <string name="catalog_installing">Installation…</string>
+    <string name="catalog_open">Ouvrir</string>
+    <string name="catalog_add">Ajouter</string>
+    <string name="catalog_add_site">Ajouter un site</string>
+    <string name="catalog_add_site_text">Coller son adresse</string>
+    <string name="catalog_bad_address">Cette adresse n’est pas complète.</string>
+    <string name="catalog_fix">Corriger</string>
+
+    <string name="catalog_remove">Retirer</string>
+    <string name="catalog_delete">Supprimer</string>
+    <string name="catalog_remove_app">Retirer %s de l’accueil\u00A0?</string>
+    <string name="catalog_remove_project">Retirer %s de l’accueil\u00A0? Le dossier du projet est gardé.</string>
+    <string name="catalog_remove_program">Retirer %s de l’accueil\u00A0? Le logiciel reste dans Linux.</string>
+    <string name="catalog_delete_app">Supprimer %s\u00A0? Tes fichiers et tes réglages sont gardés.</string>
+
+    <string name="catalog_error_network">Pas de connexion internet.</string>
+    <string name="catalog_error_space">Il manque de la place.</string>
+    <string name="catalog_error_install">%s n’a pas pu s’installer.</string>
+    <string name="catalog_error_repair">La réparation de %s n’a pas marché.</string>
+
+    <string name="catalog_github">Ranger et partager du code</string>
+    <string name="catalog_youtube">Regarder des vidéos</string>
+    <string name="catalog_wikipedia">L’encyclopédie libre</string>
+    <string name="catalog_translate">Traduire un texte</string>
+    <string name="catalog_excalidraw">Dessiner des schémas</string>
+    <string name="catalog_mdn">Apprendre à créer des sites</string>
+
+    <string name="catalog_htop">Voir ce qui tourne</string>
+    <string name="catalog_neovim">Écrire du code au clavier</string>
+    <string name="catalog_ffmpeg">Convertir des vidéos et des sons</string>
+    <string name="catalog_ffmpeg_hint">Convertir une vidéo\u00A0: ffmpeg -i video.mov video.mp4</string>
+    <string name="catalog_git">Garder chaque version d’un projet</string>
+    <string name="catalog_git_hint">Copier un projet\u00A0: git clone https://adresse-du-projet</string>
+    <string name="catalog_python">Écrire et lancer du Python</string>
+    <string name="catalog_node">Lancer des projets JavaScript</string>
+    <string name="catalog_node_hint">Lancer un projet\u00A0: cd son-dossier, npm install, puis npm start</string>
+    <string name="catalog_nano">Modifier un texte simplement</string>
+    <string name="catalog_ncdu">Voir ce qui prend de la place</string>
+
+    <string name="catalog_vscode">Écrire du code</string>
+    <string name="catalog_libreoffice">Textes, tableaux et présentations</string>
+    <string name="catalog_gimp">Retoucher des photos</string>
+    <string name="catalog_inkscape">Dessiner des logos et des affiches</string>
+    <string name="catalog_krita">Peindre et illustrer</string>
+    <string name="catalog_xournal">Prendre des notes, annoter un PDF</string>
+    <string name="catalog_filezilla">Envoyer un site sur un serveur</string>
+    <string name="catalog_sqlite">Ouvrir une base de données</string>
+</resources>

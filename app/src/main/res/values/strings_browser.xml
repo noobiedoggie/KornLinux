@@ -1,0 +1,80 @@
+<resources>
+    <string name="browser_hint">Adresse ou recherche</string>
+    <string name="browser_http">Non sécurisé</string>
+    <string name="browser_back">Page précédente</string>
+    <string name="browser_menu">Menu</string>
+    <string name="browser_tabs">Onglets</string>
+    <string name="browser_tabs_count">Onglets\u00A0: %d</string>
+    <string name="browser_new_tab">Nouvel onglet</string>
+    <string name="browser_close_tab">Fermer l’onglet</string>
+    <string name="browser_favorites">Favoris</string>
+    <string name="browser_favorite_add">Ajouter aux favoris</string>
+    <string name="browser_favorite_remove">Retirer des favoris</string>
+    <string name="browser_no_favorite">Aucun favori.</string>
+    <string name="browser_downloads">Téléchargements</string>
+    <string name="browser_desktop">Version ordinateur</string>
+    <string name="browser_local">Site local</string>
+    <string name="browser_no_local">Aucun site local n’est lancé. Demande à Claude de le lancer.</string>
+    <string name="browser_errors">Erreurs de la page</string>
+    <string name="browser_no_error">Aucune erreur.</string>
+    <string name="browser_send">Envoyer à Claude</string>
+    <string name="browser_sent">Erreurs copiées. Colle-les dans Claude.</string>
+    <string name="browser_report">Page\u00A0: %1$s\nErreurs\u00A0:\n%2$s</string>
+    <string name="browser_home">Ajouter à l’accueil</string>
+    <string name="browser_home_name">Nom de l’appli</string>
+    <string name="browser_home_already">Ce site est déjà sur l’accueil.</string>
+    <string name="browser_add">Ajouter</string>
+
+    <string name="browser_reload">Recharger</string>
+    <string name="browser_link_tab">Ouvrir dans un nouvel onglet</string>
+    <string name="browser_link_browser">Ouvrir dans le navigateur</string>
+    <string name="browser_beside">Ouvrir à côté</string>
+    <string name="browser_link_copy">Copier le lien</string>
+    <string name="browser_image_save">Enregistrer l’image</string>
+    <string name="browser_address_copy">Copier l’adresse</string>
+    <string name="browser_paste_go">Coller et ouvrir</string>
+
+    <string name="browser_missing">Cette page n’existe pas.</string>
+    <string name="browser_refused">Cette adresse ne peut pas s’ouvrir ici.</string>
+    <string name="browser_unreachable">Ce site ne répond pas. Vérifie la connexion du téléphone.</string>
+    <string name="browser_local_stopped">Ce site local est arrêté. Demande à Claude de le relancer.</string>
+    <string name="browser_unsafe">La connexion à ce site n’est pas sûre. La page est bloquée.</string>
+    <string name="browser_crashed">La page s’est arrêtée.</string>
+    <string name="browser_frozen">Cette page ne répond plus.</string>
+    <string name="browser_stop">Arrêter</string>
+
+    <string name="browser_open">Ouvrir</string>
+    <string name="browser_leave_app">Ce site veut ouvrir une autre appli.</string>
+    <string name="browser_leave_claude">Ce site veut ouvrir Claude.</string>
+    <string name="browser_no_app">Aucune appli du téléphone ne peut ouvrir ce lien.</string>
+    <string name="browser_no_picker">Aucune appli du téléphone ne permet de choisir un fichier.</string>
+    <string name="browser_google">Google refuse la connexion ici.</string>
+    <string name="browser_chrome">Ouvrir dans Chrome</string>
+
+    <string name="browser_downloading">Téléchargement en cours.</string>
+    <string name="browser_downloaded">%s est téléchargé.</string>
+    <string name="browser_download_failed">Le téléchargement a échoué.</string>
+    <string name="browser_download_ask">Ce site veut télécharger un fichier.</string>
+    <string name="browser_download">Télécharger</string>
+
+    <string name="browser_permission">%1$s veut utiliser %2$s.</string>
+    <string name="browser_camera">la caméra</string>
+    <string name="browser_micro">le micro</string>
+    <string name="browser_position">ta position</string>
+    <string name="browser_protected">la lecture de vidéos protégées</string>
+    <string name="browser_and">\u0020et\u0020</string>
+    <string name="browser_allow">Autoriser</string>
+    <string name="browser_deny">Refuser</string>
+    <string name="browser_android_denied">Android n’autorise pas %s.</string>
+    <string name="browser_android_settings">Réglages Android</string>
+
+    <string name="browser_ok">OK</string>
+    <string name="browser_mute">Ne plus afficher</string>
+    <string name="browser_unload">Quitter la page\u00A0? Ce que tu as écrit peut être perdu.</string>
+    <string name="browser_leave">Quitter</string>
+    <string name="browser_stay">Rester</string>
+    <string name="browser_login">Ce site demande un identifiant.</string>
+    <string name="browser_user">Identifiant</string>
+    <string name="browser_password">Mot de passe</string>
+    <string name="browser_enter">Se connecter</string>
+</resources>

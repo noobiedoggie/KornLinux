@@ -1,0 +1,32 @@
+#!/bin/bash
+# korn-run <commande bash> [argument] : ouvre un logiciel à fenêtres sur l'écran $DISPLAY, avec ce qu'il attend d'un bureau.
+number=${DISPLAY#:}
+export XDG_RUNTIME_DIR=/tmp/korn-$number XDG_SESSION_TYPE=x11 NO_AT_BRIDGE=1
+
+if [ -z "$KORN_SESSION" ]; then
+  rm -rf "$XDG_RUNTIME_DIR"
+  mkdir -m 700 "$XDG_RUNTIME_DIR"
+  for _ in {1..100}; do [ -S "/tmp/.X11-unix/X$number" ] && break; sleep 0.1; done
+  KORN_SESSION=1 exec dbus-run-session -- "$0" "$@"
+fi
+
+sed "s/@TAILLE@/$(awk "BEGIN { print int(10 * $KORN_SCALE) }")/" /etc/korn/openbox.xml > "$XDG_RUNTIME_DIR/openbox.xml"
+openbox --sm-disable --config-file "$XDG_RUNTIME_DIR/openbox.xml" &
+korn-windows &
+
+case $1 in claude-desktop*)
+  # Trousseau ouvert avec un mot de passe vide : sans lui, la connexion serait oubliée à chaque fermeture.
+  # Un seul logiciel l'utilise, car deux trousseaux ouverts sur le même fichier s'effaceraient l'un l'autre.
+  eval "$(printf '\n' | gnome-keyring-daemon --unlock --components=secrets)"
+  export GNOME_KEYRING_CONTROL SSH_AUTH_SOCK ;;
+esac
+
+cd /root/Projets || exit 1
+bash -c "$1 \"\$@\"" korn "${@:2}" &
+app=$!
+echo $$ > "$XDG_RUNTIME_DIR/pid"
+trap 'kill $app' TERM
+wait $app; code=$?
+# Un signal interrompt « wait » avant la fin du logiciel.
+while kill -0 $app 2>/dev/null; do wait $app; code=$?; done
+exit $code

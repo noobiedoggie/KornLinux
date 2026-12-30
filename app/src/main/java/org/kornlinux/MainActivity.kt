@@ -1,0 +1,254 @@
+package org.kornlinux
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Insets
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.os.Bundle
+import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import kotlin.concurrent.thread
+
+class MainActivity : Activity(), Shell {
+    override val activity get() = this
+    override lateinit var linux: Linux
+    override lateinit var options: Options
+    private lateinit var stage: FrameLayout
+    private var desk: Desk? = null
+    private var glitchSound: MediaPlayer? = null
+    private var notice: View? = null
+    private val results = mutableMapOf<Int, (Int, Intent?) -> Unit>()
+    private val permissions = mutableMapOf<Int, (Boolean) -> Unit>()
+    private var nextRequest = 1
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        linux = Linux(applicationContext)
+        options = Options(applicationContext)
+        logCrashes()
+        Apps.load(this)
+        stage = FrameLayout(this)
+        setContentView(stage)
+        goFullscreen()
+        // Le dossier partagé avec le téléphone en a besoin ; refusé, KornLinux marche sans lui.
+        requestPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) { start(withIntro = true) }
+    }
+
+    private fun start(withIntro: Boolean) {
+        val logo = LogoView(this)
+        show(logo)
+        logo.appear()
+        if (withIntro) playGlitch()
+        val began = SystemClock.uptimeMillis()
+        thread {
+            val error = runCatching {
+                val firstLaunch = !linux.root.isDirectory
+                linux.prepare { value -> logo.post { logo.progress = if (firstLaunch) value * LINUX_SHARE else value } }
+                if (firstLaunch) {
+                    // Sans réseau, l'accueil s'ouvre quand même : toucher Claude relancera son installation.
+                    runCatching { Claude.install(linux) { value -> logo.post { logo.progress = LINUX_SHARE + value * (1 - LINUX_SHARE) } } }
+                        .onFailure { linux.log(it.stackTraceToString()) }
+                }
+                Thread.sleep((began + LogoView.DURATION - SystemClock.uptimeMillis()).coerceAtLeast(0))
+            }.exceptionOrNull()
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (error == null) showDesk() else {
+                    linux.log(error.stackTraceToString())
+                    showError(R.string.error_install)
+                }
+            }
+        }
+    }
+
+    private fun showDesk() {
+        KeepAlive.start(this)
+        Bus.start(this)
+        val desk = Desk(this, ::create)
+        this.desk = desk
+        show(desk)
+        stage.requestApplyInsets()
+        Modes.enter(this)
+        handle(intent)
+    }
+
+    private fun create(app: App, argument: String?): Screen = when (app.kind) {
+        Kind.CLAUDE, Kind.DESKTOP -> LinuxScreen(this, app, argument)
+        Kind.BROWSER, Kind.WEB -> BrowserScreen(this, app, argument)
+        Kind.TERMINAL, Kind.TOOL -> TerminalScreen(this, app, argument)
+        Kind.FILES -> FilesScreen(this, app, argument)
+        Kind.CATALOG -> CatalogScreen(this, app, argument)
+        Kind.SETTINGS -> SettingsScreen(this, app, argument)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (desk != null) handle(intent)
+    }
+
+    /** Retour de connexion de Claude, ou fichiers partagés par une autre appli. */
+    private fun handle(intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data?.takeIf { it.scheme == "claude" }?.let { open(Apps.CLAUDE, it.toString()) }
+            Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE -> Sharing.receive(this, intent)
+        }
+        // Une rotation ou un retour ne doit pas traiter deux fois la même demande.
+        setIntent(Intent(this, javaClass))
+    }
+
+    // Shell
+
+    override fun open(app: App, argument: String?, beside: Boolean) { desk?.open(app, argument, beside) }
+    override fun close(screen: Screen) { desk?.close(screen) }
+    override fun home() { desk?.home() }
+
+    override fun notice(text: String, label: String?, action: () -> Unit) {
+        stage.removeView(notice)
+        val row = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = surface(16f)
+            setPadding(dp(18), dp(8), dp(8), dp(8))
+            minimumHeight = dp(56)
+            addView(label(text), LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, 1f))
+            if (label != null) addView(button(label) { stage.removeView(this); action() })
+            else setPadding(dp(18), dp(8), dp(18), dp(8))
+            setOnClickListener { stage.removeView(this) }
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        notice = row
+        stage.addView(row, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = stage.dp(48) })
+        row.alpha = 0f
+        row.animate().alpha(1f).setDuration(150)
+        row.postDelayed({ stage.removeView(row) }, if (label == null) 4000 else 10_000)
+    }
+
+    override fun startForResult(intent: Intent, then: (Int, Intent?) -> Unit) {
+        results[nextRequest] = then
+        @Suppress("DEPRECATION") startActivityForResult(intent, nextRequest++)
+    }
+
+    @Deprecated("L'API AndroidX demanderait une dépendance de plus")
+    override fun onActivityResult(request: Int, result: Int, data: Intent?) { results.remove(request)?.invoke(result, data) }
+
+    override fun requestPermission(permission: String, then: (Boolean) -> Unit) {
+        if (checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) return then(true)
+        permissions[nextRequest] = then
+        requestPermissions(arrayOf(permission), nextRequest++)
+    }
+
+    override fun onRequestPermissionsResult(request: Int, names: Array<String>, results: IntArray) {
+        permissions.remove(request)?.invoke(results.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+    }
+
+    // Écrans de démarrage et d'erreur
+
+    private fun showError(message: Int) {
+        val logo = LogoView(this)
+        val row = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            addView(ImageView(context).apply { setImageResource(R.drawable.ic_error) })
+            addView(label(getString(message)).apply { setPadding(dp(16), 0, dp(16), 0) })
+            addView(button(getString(R.string.retry)) { start(withIntro = false) })
+            addView(View(context), dp(16), 0)
+            addView(button(getString(R.string.copy_log)) { copy(linux.journal()) })
+        }
+        show(logo)
+        stage.addView(row, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+        logo.glitch()
+        getSystemService(Vibrator::class.java).vibrate(VibrationEffect.createWaveform(longArrayOf(0, 60, 80, 60), -1))
+    }
+
+    private fun show(view: View) {
+        stage.removeAllViews()
+        stage.addView(view)
+    }
+
+    /** Son système : il suit le volume du téléphone, et se tait en mode silencieux ou vibreur. */
+    private fun playGlitch() {
+        if (getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+        val sound = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+        glitchSound = MediaPlayer.create(this, R.raw.glitch, sound, AudioManager.AUDIO_SESSION_ID_GENERATE)?.apply {
+            setOnCompletionListener { it.release() }
+            start()
+        }
+    }
+
+    // Plein écran
+
+    /** Barres d'Android cachées : un glissement les montre, un second les ouvre. */
+    private fun goFullscreen() {
+        window.setDecorFitsSystemWindows(false)
+        stage.setOnApplyWindowInsetsListener { view, insets ->
+            val used: Insets = insets.getInsets(WindowInsets.Type.displayCutout())
+            val corners = view.dp(20)     // coins arrondis de l'écran
+            view.setPadding(maxOf(used.left, corners), used.top, maxOf(used.right, corners), used.bottom)
+            desk?.keyboard((insets.getInsets(WindowInsets.Type.ime()).bottom - used.bottom).coerceAtLeast(0))
+            WindowInsets.CONSUMED
+        }
+        display?.supportedModes?.filter { it.physicalWidth == display!!.mode.physicalWidth }?.maxByOrNull { it.refreshRate }
+            ?.let { window.attributes = window.attributes.apply { preferredDisplayModeId = it.modeId } }
+        hideBars()
+    }
+
+    private fun hideBars() {
+        window.insetsController?.apply {
+            systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsets.Type.systemBars())
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideBars()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        desk?.let { it.active(true); Modes.enter(this) }
+    }
+
+    override fun onStop() {
+        desk?.let { it.active(false); Modes.leave(this) }
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        desk?.closeAll()
+        Bus.stop()
+        KeepAlive.stop(this)
+        super.onDestroy()
+    }
+
+    /** Retour agit dans l'appli ouverte, mais ne ferme jamais KornLinux. */
+    @Deprecated("Suffisant tant que targetSdk vaut 28")
+    override fun onBackPressed() { desk?.back() }
+
+    private fun logCrashes() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            linux.log("Plantage :\n${error.stackTraceToString()}")
+            previous?.uncaughtException(thread, error)
+        }
+    }
+
+    private companion object {
+        /** Part de la barre de progression du premier lancement prise par Linux, le reste étant Claude. */
+        const val LINUX_SHARE = 0.3f
+    }
+}

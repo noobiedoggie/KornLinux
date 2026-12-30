@@ -1,0 +1,27 @@
+<resources>
+    <string name="logo">KornLinux</string>
+    <string name="cancel">Annuler</string>
+    <string name="retry">Réessayer</string>
+    <string name="copy">Copier</string>
+    <string name="paste">Coller</string>
+    <string name="copy_log">Copier le journal</string>
+    <string name="error_install">Linux n’a pas pu s’installer.</string>
+    <string name="error_start">Linux n’a pas pu démarrer.</string>
+    <string name="new_session">Nouvelle session</string>
+    <string name="session">Session %d</string>
+    <string name="left">Gauche</string>
+    <string name="up">Haut</string>
+    <string name="down">Bas</string>
+    <string name="right">Droite</string>
+    <string name="keyboard">Clavier</string>
+    <string name="too_many_apps">Trop d’applis ouvertes. Ferme-en une.</string>
+    <string name="app_failed">%s n’a pas pu s’ouvrir.</string>
+    <string name="repair">Réparer</string>
+    <string name="app_crashed">%s s’est arrêté tout seul.</string>
+    <string name="reopen">Rouvrir</string>
+    <string name="claude_failed">Claude n’a pas pu s’ouvrir.</string>
+    <string name="open_in_terminal">Ouvrir dans le terminal</string>
+    <string name="claude_folder">Chemin copié. Dans Claude, choisis « Open a folder » et colle-le.</string>
+    <string name="claude_isolation">Ici, Claude tourne sans son isolation : lis bien les permissions qu’il demande.</string>
+    <string name="understood">Compris</string>
+</resources>

@@ -1,0 +1,13 @@
+<resources>
+    <string name="desk_add">Ajouter une appli</string>
+    <string name="desk_home">Accueil</string>
+    <string name="desk_move">Déplacer</string>
+    <string name="desk_restart">Redémarrer</string>
+    <string name="desk_beside">À côté</string>
+    <string name="desk_repair">Réparer</string>
+    <string name="desk_remove">Supprimer</string>
+    <string name="desk_close">Fermer</string>
+    <string name="desk_installing">%s s’installe encore.</string>
+    <string name="desk_working">Claude travaille encore. Le fermer arrêtera son travail.</string>
+    <string name="desk_empty">Aucune appli ouverte</string>
+</resources>

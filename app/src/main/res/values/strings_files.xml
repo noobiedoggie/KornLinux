@@ -1,0 +1,103 @@
+<resources>
+    <string name="files_projects">Projets</string>
+    <string name="files_downloads">Téléchargements</string>
+    <string name="files_phone">Téléphone</string>
+    <string name="files_trash">Corbeille</string>
+
+    <string name="files_search">Chercher</string>
+    <string name="files_close">Fermer</string>
+    <string name="files_cancel_work">Arrêter</string>
+    <plurals name="files_chosen">
+        <item quantity="one">%d élément</item>
+        <item quantity="other">%d éléments</item>
+    </plurals>
+
+    <string name="files_empty">Ce dossier est vide.</string>
+    <string name="files_empty_trash">La corbeille est vide.</string>
+    <string name="files_nothing_found">Rien trouvé.</string>
+    <string name="files_phone_locked">KornLinux a besoin de ton accord pour voir le dossier du téléphone.</string>
+    <string name="files_allow">Autoriser</string>
+    <string name="files_phone_refused">Android bloque l’accès aux fichiers du téléphone.</string>
+    <string name="files_android_settings">Ouvrir les réglages</string>
+    <string name="files_deleted_on">Supprimé le %s</string>
+
+    <string name="files_open">Ouvrir</string>
+    <string name="files_open_claude">Ouvrir dans Claude</string>
+    <string name="files_cut">Couper</string>
+    <string name="files_rename">Renommer</string>
+    <string name="files_delete">Supprimer</string>
+    <string name="files_share">Partager</string>
+    <string name="files_compress">Compresser</string>
+    <string name="files_extract">Extraire</string>
+    <string name="files_select">Sélectionner</string>
+    <string name="files_select_all">Tout sélectionner</string>
+    <string name="files_new_folder">Nouveau dossier</string>
+    <string name="files_new_file">Nouveau fichier</string>
+    <string name="files_create">Créer</string>
+    <string name="files_new_file_name">note.txt</string>
+    <string name="files_restore">Restaurer</string>
+    <string name="files_erase">Effacer définitivement</string>
+    <string name="files_empty_action">Vider la corbeille</string>
+    <string name="files_erase_action">Effacer</string>
+    <string name="files_run">Lancer</string>
+    <string name="files_add_home">Ajouter à l’accueil</string>
+
+    <string name="files_ask_extract">Extraire « %s » dans un nouveau dossier ?</string>
+    <string name="files_ask_empty">Tout ce qui est dans la corbeille sera effacé pour toujours.</string>
+    <plurals name="files_ask_erase">
+        <item quantity="one">%d élément sera effacé pour toujours.</item>
+        <item quantity="other">%d éléments seront effacés pour toujours.</item>
+    </plurals>
+
+    <string name="files_copying">Copie…</string>
+    <string name="files_moving">Déplacement…</string>
+    <string name="files_deleting">Suppression…</string>
+    <string name="files_restoring">Restauration…</string>
+    <string name="files_compressing">Compression…</string>
+    <string name="files_extracting">Extraction…</string>
+    <plurals name="files_trashed">
+        <item quantity="one">%d élément est dans la corbeille.</item>
+        <item quantity="other">%d éléments sont dans la corbeille.</item>
+    </plurals>
+    <string name="files_restored_elsewhere">Le dossier d’origine n’est pas accessible : c’est dans Téléchargements.</string>
+    <string name="files_added_home">« %s » est sur l’accueil.</string>
+    <plurals name="files_skipped">
+        <item quantity="one">%d raccourci n’a pas pu suivre. L’original est gardé.</item>
+        <item quantity="other">%d raccourcis n’ont pas pu suivre. L’original est gardé.</item>
+    </plurals>
+
+    <string name="files_restore_first">Restaure-le pour l’ouvrir.</string>
+    <string name="files_leads_out">Ce raccourci mène hors de tes fichiers.</string>
+    <string name="files_not_yours">Cet endroit n’est pas dans tes fichiers.</string>
+    <string name="files_no_app">Aucune appli du téléphone ne sait ouvrir ce fichier.</string>
+    <string name="files_stopped">Fichiers est fermé : le travail en cours est arrêté.</string>
+    <string name="files_error">Ça n’a pas marché.</string>
+    <string name="files_error_space">Il n’y a plus assez de place.</string>
+    <string name="files_error_gone">Ce fichier n’existe plus.</string>
+    <string name="files_error_name">Choisis un nom sans « / » et qui ne commence pas par un point.</string>
+    <string name="files_error_taken">Ce nom est déjà pris.</string>
+    <string name="files_error_inside">Un dossier ne peut pas aller dans lui-même.</string>
+    <string name="files_error_changed">Ces fichiers changent en ce moment. Rien n’a été déplacé.</string>
+    <string name="files_error_original">La copie est faite, mais l’original n’a pas pu être supprimé en entier.</string>
+    <string name="files_error_archive">Cette archive est abîmée, protégée ou dangereuse.</string>
+    <string name="files_error_big">Cette archive est beaucoup trop grande une fois ouverte.</string>
+
+    <string name="files_save">Enregistrer</string>
+    <string name="files_ask_save">Enregistrer tes changements ?</string>
+    <string name="files_do_not_save">Ne pas enregistrer</string>
+    <string name="files_ask_replace">Ce fichier a changé depuis que tu l’as ouvert. Le remplacer par ton texte ?</string>
+    <string name="files_replace">Remplacer</string>
+    <string name="files_error_save">Le fichier n’a pas pu être enregistré.</string>
+    <string name="files_unsaved_name">%s (non enregistré)</string>
+
+    <string name="files_put_in">Ranger dans</string>
+    <string name="files_new_project">Nouveau projet</string>
+    <string name="files_shared_text">Texte partagé</string>
+    <string name="files_receiving">Copie en cours…</string>
+    <string name="files_received_one">« %1$s » est dans %2$s.</string>
+    <plurals name="files_received">
+        <item quantity="one">%1$d fichier est dans %2$s.</item>
+        <item quantity="other">%1$d fichiers sont dans %2$s.</item>
+    </plurals>
+    <string name="files_error_receive">Ce partage ne peut pas être reçu.</string>
+</resources>

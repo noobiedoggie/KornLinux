@@ -1,0 +1,7 @@
+<resources>
+    <!-- Le K animé remplace l'écran de démarrage d'Android. -->
+    <style name="Korn" parent="KornBase">
+        <item name="android:windowSplashScreenBackground">@android:color/black</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+</resources>
