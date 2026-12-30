@@ -31,6 +31,14 @@ data class App(
 object Apps {
     val CLAUDE = App("claude", "Claude", Kind.CLAUDE)
     val BROWSER = App("navigateur", "Navigateur", Kind.BROWSER)
+    /**
+     * Le vrai Brave pour Linux. Le programme lui-même : son script rendrait la main. Dessiné sans carte graphique, comme
+     * tout logiciel Linux ici, la 3D comprise. Réglages forcés : assets/linux/etc/brave.
+     */
+    val BRAVE = App("brave", "Brave", Kind.DESKTOP, "env LANG=fr_FR.UTF-8 /opt/brave.com/brave/brave --no-sandbox --disable-gpu " +
+        "--enable-unsafe-swiftshader --touch-events=disabled --disable-smooth-scrolling --force-device-scale-factor=\$KORN_SCALE " +
+        "--gtk-version=3 --password-store=basic --no-first-run --no-default-browser-check --restore-last-session --hide-crash-restore-bubble",
+        listOf("language-pack-gnome-fr", "librsvg2-common", "brave-browser"), scales = true)
     val TERMINAL = App("terminal", "Terminal", Kind.TERMINAL)
     val FILES = App("fichiers", "Fichiers", Kind.FILES)
     val CATALOG = App("catalogue", "Catalogue", Kind.CATALOG)
@@ -48,7 +56,14 @@ object Apps {
         file = File(context.filesDir, "applis.json")
         icons = File(context.filesDir, "icones").apply { mkdirs() }
         apps.clear()
-        apps += runCatching { read(file.readText()) }.getOrDefault(listOf(CLAUDE, BROWSER, TERMINAL, FILES))
+        val saved = runCatching { read(file.readText()) }.getOrNull()
+        apps += saved ?: listOf(CLAUDE, BROWSER, BRAVE, TERMINAL, FILES)
+        // Arrivé après les autres : posé une seule fois sur les accueils d'avant, à côté de Navigateur. Retiré, il ne revient pas.
+        val store = context.getSharedPreferences("applis", Context.MODE_PRIVATE)
+        if (!store.getBoolean("brave", false)) {
+            store.edit().putBoolean("brave", true).apply()
+            if (find(BRAVE.id) == null) { apps.add(apps.indexOfFirst { it.id == BROWSER.id } + 1, BRAVE); return changed() }
+        }
         listeners.forEach { it() }
     }
 
@@ -78,12 +93,15 @@ object Apps {
     /** Icône d'origine, en couleurs ; IconView lui donne la forme commune. */
     fun icon(context: Context, app: App): Drawable {
         BitmapFactory.decodeFile(iconFile(app).path)?.let { return BitmapDrawable(context.resources, it) }
+        if (app.id == BRAVE.id) return context.getDrawable(R.drawable.app_brave)!!
         return context.getDrawable(when (app.kind) {
             Kind.CLAUDE -> R.drawable.app_claude
             Kind.BROWSER, Kind.WEB -> R.drawable.app_browser
             Kind.FILES -> R.drawable.app_files
             Kind.TERMINAL, Kind.TOOL -> R.drawable.app_terminal
-            Kind.DESKTOP, Kind.CATALOG, Kind.SETTINGS -> R.drawable.app_generic
+            Kind.CATALOG -> R.drawable.app_catalog
+            Kind.SETTINGS -> R.drawable.app_settings
+            Kind.DESKTOP -> R.drawable.app_generic
         })!!
     }
 

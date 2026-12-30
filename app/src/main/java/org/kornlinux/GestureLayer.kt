@@ -21,6 +21,7 @@ abstract class GestureLayer(context: Context, protected val content: View) : Fra
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 2 * density
+        strokeCap = Paint.Cap.ROUND
         color = Color.WHITE
     }
     private var x = 0f
@@ -45,6 +46,8 @@ abstract class GestureLayer(context: Context, protected val content: View) : Fra
         onRightClick(x, y)
     }
 
+    private val showRing = Runnable { invalidate() }
+
     init { addView(content) }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -55,7 +58,7 @@ abstract class GestureLayer(context: Context, protected val content: View) : Fra
                 y = event.y
                 holdStart = SystemClock.uptimeMillis()
                 postDelayed(rightClick, HOLD)
-                invalidate()
+                postDelayed(showRing, RING_DELAY)
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 stopHold()
@@ -82,8 +85,10 @@ abstract class GestureLayer(context: Context, protected val content: View) : Fra
 
     private fun stopHold() {
         removeCallbacks(rightClick)
+        removeCallbacks(showRing)
+        // Un simple toucher ne redessine rien.
+        if (holdStart != 0L && SystemClock.uptimeMillis() - holdStart > RING_DELAY) invalidate()
         holdStart = 0
-        invalidate()
     }
 
     private fun cancelContentTouch() {
@@ -97,11 +102,16 @@ abstract class GestureLayer(context: Context, protected val content: View) : Fra
         super.dispatchDraw(canvas)
         if (holdStart == 0L) return
         val held = SystemClock.uptimeMillis() - holdStart
-        if (held > RING_DELAY) {
-            val r = 36 * density
-            canvas.drawArc(x - r, y - r, x + r, y + r, -90f, 360f * (held - RING_DELAY) / (HOLD - RING_DELAY), false, ring)
+        if (held >= RING_DELAY) {
+            val part = (held - RING_DELAY).toFloat() / (HOLD - RING_DELAY)
+            // Le cercle se resserre en arrivant sous le doigt.
+            val shown = (part * 12).coerceAtMost(1f)
+            val r = (44 - 8 * shown) * density
+            canvas.drawCircle(x, y, r, ring.apply { alpha = (50 * shown).toInt() })
+            ring.alpha = (255 * shown).toInt()
+            canvas.drawArc(x - r, y - r, x + r, y + r, -90f, 360f * part, false, ring)
+            postInvalidateOnAnimation()
         }
-        postInvalidateOnAnimation()
     }
 
     companion object {

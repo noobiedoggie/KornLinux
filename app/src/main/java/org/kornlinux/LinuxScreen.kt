@@ -35,13 +35,21 @@ class LinuxScreen(shell: Shell, app: App, private var argument: String?) : Scree
     private val number = (1..DisplayService.all.size).firstOrNull { ":$it" !in Bus.screens && it !in closing }
 
     /** Points du téléphone par point de Linux : tout serait minuscule sans agrandir. */
-    private val zoom = resources.displayMetrics.density * 0.8f * shell.options.zoom
+    private val zoom = (resources.displayMetrics.density * 0.8f * shell.options.zoom).let {
+        // Un navigateur a besoin d'une largeur d'ordinateur, sinon les sites passent à leur version étroite.
+        if (app.id == Apps.BRAVE.id) minOf(it, resources.displayMetrics.run { maxOf(widthPixels, heightPixels) } / BROWSER_WIDTH) else it
+    }
     private val scalesItself = (isClaude || app.scales) && shell.options.sharp
 
     private var server: ICmdEntryInterface? = null
     private val picture = LorieView(context) { surface -> runCatching { server?.windowChanged(surface) } }
     private val gestures = Gestures()
-    private val loading = ImageView(context)
+    private val loading = IconView(context)
+    /** L'image de l'appli, posée dessus quand la vraie manque : fenêtre qui se réduit ou se ferme, écran qui se rallume. */
+    private val frozen = ImageView(context)
+    private var shot: Bitmap? = null
+    private var shotAt = 0L
+    private val main = Handler(Looper.getMainLooper())
     private val keyboard = ImageView(context)
     private var process: Process? = null
     private var visible = false
@@ -56,6 +64,8 @@ class LinuxScreen(shell: Shell, app: App, private var argument: String?) : Scree
     private var fieldActive = false
     private var keyboardWanted = false
     private var lastTap = 0L
+    /** Dernier toucher tout en haut, là où sont les boutons de la fenêtre. */
+    private var lastTitleTap = 0L
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
@@ -79,7 +89,8 @@ class LinuxScreen(shell: Shell, app: App, private var argument: String?) : Scree
 
     init {
         addView(gestures)
-        addView(loading.apply { setImageDrawable(Apps.icon(context, app)); setPadding(dp(8), dp(8), dp(8), dp(8)) }, LayoutParams(dp(88), dp(88), Gravity.CENTER))
+        addView(frozen.apply { scaleType = ImageView.ScaleType.FIT_XY; visibility = GONE }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(loading.apply { show(app) }, LayoutParams(dp(76), dp(76), Gravity.CENTER))
         addView(keyboard.apply {
             setImageResource(R.drawable.ic_keyboard)
             contentDescription = context.getString(R.string.keyboard)
@@ -94,7 +105,7 @@ class LinuxScreen(shell: Shell, app: App, private var argument: String?) : Scree
             val service = Intent(context, DisplayService.all[number - 1].java)
             context.applicationContext.bindService(service, connection, Context.BIND_AUTO_CREATE or Context.BIND_IMPORTANT)
             pulse()
-            postDelayed(::watchPicture, 500)
+            postDelayed(::watchPicture, 300)
             // Un serveur qui s'arrête avant d'avoir répondu ne prévient personne.
             postDelayed({ if (!closed && process == null) fail() }, 20_000)
         }
@@ -180,13 +191,58 @@ class LinuxScreen(shell: Shell, app: App, private var argument: String?) : Scree
 
     private fun watchPicture() {
         if (closed || loading.visibility != VISIBLE) return
+        look { drawn ->
+            if (!drawn) return@look run { postDelayed(::watchPicture, 150) }
+            loading.animate().cancel()
+            loading.animate().alpha(0f).scaleX(1.15f).scaleY(1.15f).setDuration(200).withEndAction {
+                loading.visibility = GONE
+                loading.scaleX = 1f
+                loading.scaleY = 1f
+            }
+        }
+    }
+
+    /** Dit si l'écran du logiciel montre quelque chose : un écran vide est tout noir. */
+    private fun look(then: (Boolean) -> Unit) {
         val surface = picture.picture.holder.surface
-        if (!visible || surface == null || !surface.isValid) { postDelayed(::watchPicture, 500); return }
+        if (!visible || surface == null || !surface.isValid) return then(false)
         val sample = Bitmap.createBitmap(32, 16, Bitmap.Config.ARGB_8888)
         PixelCopy.request(picture.picture, sample, { result ->
-            val drawn = result == PixelCopy.SUCCESS && (0 until 32 * 16).any { sample.getPixel(it % 32, it / 32) and 0xFFFFFF != 0 }
-            if (drawn) loading.visibility = GONE else postDelayed(::watchPicture, 500)
-        }, Handler(Looper.getMainLooper()))
+            val pixels = IntArray(32 * 16).also { sample.getPixels(it, 0, 32, 0, 0, 32, 16) }
+            then(result == PixelCopy.SUCCESS && pixels.any { it and 0xFFFFFF != 0 })
+        }, main)
+    }
+
+    // Image gardée
+
+    /** Garde une image de l'écran, à la moitié de sa taille : quelques millisecondes, hors du fil principal. */
+    override fun onLeaving() {
+        val surface = picture.picture.holder.surface
+        if (!visible || windowless || frozen.visibility == VISIBLE || loading.visibility == VISIBLE || surface == null || !surface.isValid) return
+        val (w, h) = picture.width / 2 to picture.height / 2
+        if (w == 0 || h == 0) return
+        val image = shot?.takeIf { it.width == w && it.height == h } ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        PixelCopy.request(picture.picture, image, { result ->
+            if (result == PixelCopy.SUCCESS) { shot = image; shotAt = SystemClock.uptimeMillis() }
+        }, main)
+    }
+
+    private fun freeze() {
+        val image = shot ?: return
+        frozen.animate().cancel()
+        frozen.alpha = 1f
+        frozen.setImageBitmap(image)
+        frozen.visibility = VISIBLE
+    }
+
+    /** Retire l'image gardée dès que la vraie est là, en fondu. */
+    private fun thaw(tries: Int = 25) {
+        if (closed || frozen.visibility != VISIBLE) return
+        look { drawn ->
+            if (!visible) return@look
+            if (drawn || tries == 0) frozen.animate().alpha(0f).setDuration(140).withEndAction { frozen.visibility = GONE }
+            else postDelayed({ thaw(tries - 1) }, 60)
+        }
     }
 
     // Affichage
@@ -200,22 +256,44 @@ class LinuxScreen(shell: Shell, app: App, private var argument: String?) : Scree
         if (windowless) {
             // L'ouvrir une deuxième fois lui fait remontrer sa fenêtre.
             linux.start("/bin/bash", "-c", command, env = environment())
+            loading.alpha = 1f
             loading.visibility = VISIBLE
             pulse()
             watchPicture()
+        } else if (loading.visibility != VISIBLE) {
+            freeze()
+            thaw()
         }
     }
 
     /** Il n'y a pas de barre des tâches : réduire ramène à l'accueil, et la fenêtre est déjà remise pour le retour. */
-    fun onMinimized() { if (visible) shell.home() }
+    fun onMinimized() {
+        if (!visible) return
+        if (SystemClock.uptimeMillis() - shotAt < 3000) freeze()
+        shell.home()
+    }
+
+    /** Sa dernière fenêtre vient de partir. Si c'est la croix qui a été touchée, pas besoin d'attendre pour rentrer. */
+    fun onEmptied() {
+        if (!visible) return
+        val now = SystemClock.uptimeMillis()
+        if (now - shotAt < 3000) freeze()
+        if (now - lastTitleTap < 2000) postDelayed(empty, 300)
+    }
+
+    private val empty = Runnable { onWindows(false) }
 
     fun onWindows(any: Boolean) {
+        removeCallbacks(empty)
+        val back = any && windowless
         windowless = !any
-        if (windowless) onMinimized()
+        if (any) { if (!back) thaw() } else if (visible) shell.home()
     }
 
     override fun onHide() {
         visible = false
+        // Fermée, son ancienne image ne doit pas revenir.
+        if (windowless) { frozen.visibility = GONE; shot = null }
         picture.setKeyboardVisible(false)
         picture.setActive(false)
         // Claude continue de travailler ; les autres logiciels s'arrêtent là où ils en sont.
@@ -233,6 +311,8 @@ class LinuxScreen(shell: Shell, app: App, private var argument: String?) : Scree
     override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
         super.onSizeChanged(width, height, oldWidth, oldHeight)
         removeCallbacks(resize)
+        shot = null
+        frozen.visibility = GONE
         if (oldWidth == 0) post(resize) else postDelayed(resize, 250)
     }
 
@@ -303,6 +383,8 @@ class LinuxScreen(shell: Shell, app: App, private var argument: String?) : Scree
                 scroller.forceFinished(true)
                 scrolling = false
                 picture.requestFocus()
+                // Avant que le bouton « réduire » ou la croix ne fasse partir la fenêtre.
+                if (e.y < dp(TITLE)) onLeaving()
                 return true
             }
 
@@ -311,6 +393,7 @@ class LinuxScreen(shell: Shell, app: App, private var argument: String?) : Scree
                 click(LorieView.BUTTON_LEFT)
                 picture.keepVisible(y)
                 lastTap = SystemClock.uptimeMillis()
+                if (e.y < dp(TITLE)) lastTitleTap = lastTap
                 keyboardWanted = true
                 if (detectsFields) followField() else if (loading.visibility != VISIBLE) keyboard.visibility = VISIBLE
                 return true
@@ -360,7 +443,7 @@ class LinuxScreen(shell: Shell, app: App, private var argument: String?) : Scree
     override fun onClose() {
         closed = true
         // Un arrêt programmé ici figerait le logiciel pendant qu'il se ferme.
-        listOf(pause, resize, applyField).forEach { removeCallbacks(it) }
+        listOf(pause, resize, applyField, empty).forEach { removeCallbacks(it) }
         if (number == null) return
         Bus.screens.remove(":$number")
         closing += number
@@ -374,13 +457,18 @@ class LinuxScreen(shell: Shell, app: App, private var argument: String?) : Scree
                 if (!process.waitFor(4, TimeUnit.SECONDS)) signal(OsConstants.SIGQUIT)
                 if (!process.waitFor(2, TimeUnit.SECONDS)) signal(OsConstants.SIGKILL)
             }
-            Handler(Looper.getMainLooper()).post { service.unbindService(connection); closing -= number }
+            main.post { service.unbindService(connection); closing -= number }
         }
     }
 
     companion object {
         /** Ce qu'il faut à tout logiciel à fenêtres, en plus de ses propres paquets. */
         val PACKAGES = arrayOf("xkb-data", "openbox", "dbus-daemon", "dbus-x11", "adwaita-icon-theme", "fonts-dejavu-core", "fonts-noto-color-emoji")
+
+        /** Largeur d'une page de Brave en plein écran, comme dans Navigateur. */
+        private const val BROWSER_WIDTH = 1280f
+        /** Hauteur, en dp, où un logiciel met les boutons de sa fenêtre. */
+        private const val TITLE = 64
 
         /** Numéros d'écran dont le logiciel est encore en train de se fermer. */
         private val closing = mutableSetOf<Int>()

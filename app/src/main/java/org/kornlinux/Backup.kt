@@ -133,7 +133,7 @@ object Backup {
 
             add(HEADER, JSONObject().put("version", 1).put("size", total).toString().byteInputStream())
             add(OPTIONS, JSONObject().put("taille", options.size).put("net", options.sharp).put("performances", options.performance)
-                .put("concentration", options.focus).put("verrouille", options.locked).toString().byteInputStream())
+                .put("concentration", options.focus).put("bloque", options.locked).toString().byteInputStream())
             File(context.filesDir, "applis.json").takeIf { it.exists() }?.let { add(APPS, it.inputStream()) }
             File(context.filesDir, "icones").listFiles().orEmpty().filter { it.name.matches(ICON) }.forEach { add(ICONS + it.name, it.inputStream()) }
 
@@ -288,7 +288,7 @@ object Backup {
         val packages = o.optJSONArray("packages") ?: JSONArray()
         val names = (0 until minOf(packages.length(), 200)).map { packages.optString(it) }
         if (name.isEmpty() || name.length > 100 || target.length > 4000 || (name + target).any { it.isISOControl() }) return null
-        listOf(Apps.CLAUDE, Apps.BROWSER, Apps.TERMINAL, Apps.FILES, Apps.CATALOG, Apps.SETTINGS).find { it.id == id }?.let { return it.copy(name = name) }
+        listOf(Apps.CLAUDE, Apps.BROWSER, Apps.BRAVE, Apps.TERMINAL, Apps.FILES, Apps.CATALOG, Apps.SETTINGS).find { it.id == id }?.let { return it.copy(name = name) }
         if (!id.matches(Regex("[A-Za-z0-9][\\w.:/+@-]{0,199}")) || ".." in id) return null
         // Un tiret à la fin voudrait dire « supprimer » pour apt.
         if (!names.all { it.matches(Regex("[a-z0-9][a-z0-9.+-]{0,99}")) && !it.endsWith("-") }) return null
@@ -329,7 +329,7 @@ object Backup {
             options.sharp = it.optBoolean("net", options.sharp)
             options.performance = it.optBoolean("performances", options.performance)
             options.focus = it.optBoolean("concentration", options.focus)
-            options.locked = it.optBoolean("verrouille", options.locked)
+            options.locked = it.optBoolean("bloque", options.locked)
         }
         content.apps.forEach { app ->
             content.bitmaps[app.id]?.let { Apps.saveIcon(app, it) }

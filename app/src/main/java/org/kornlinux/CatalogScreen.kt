@@ -153,7 +153,8 @@ class CatalogScreen(shell: Shell, app: App, argument: String?) : Screen(shell, a
 
     private fun icon(entry: CatalogEntry) = icons.getOrPut(entry.app.id) {
         if (Apps.iconFile(entry.app).exists()) Apps.icon(context, entry.app)
-        else BitmapDrawable(resources, entry.icon ?: AppIcons.letter(context, entry.app))
+        else if (entry.app.id == Apps.BRAVE.id) Apps.icon(context, entry.app)
+        else BitmapDrawable(resources, entry.icon ?: AppIcons.letter(context, entry.app, entry.color.takeIf { it != 0 }))
     }
 
     private fun section(title: Int, cells: List<View>) {
@@ -189,7 +190,7 @@ class CatalogScreen(shell: Shell, app: App, argument: String?) : Screen(shell, a
         setImageDrawable(icon)
         clipToOutline = true
         outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, view.width * 0.22f)
+            override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, view.width * IconView.RADIUS)
         }
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO     // le nom est écrit à côté
     }
@@ -224,8 +225,11 @@ class CatalogScreen(shell: Shell, app: App, argument: String?) : Screen(shell, a
             setOnClickListener { closeSheet() }
             addView(card, FrameLayout.LayoutParams(minOf(dp(440), this@CatalogScreen.width - dp(32)), WRAP_CONTENT, Gravity.CENTER))
             alpha = 0f
+            card.scaleX = 0.94f
+            card.scaleY = 0.94f
             this@CatalogScreen.addView(this)
-            animate().alpha(1f).duration = 150
+            animate().alpha(1f).duration = 160
+            card.animate().scaleX(1f).scaleY(1f).setDuration(260).interpolator = MainActivity.SMOOTH
         }
     }
 

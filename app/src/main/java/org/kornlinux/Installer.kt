@@ -39,7 +39,7 @@ object Installer {
         if (app.id in jobs) return
         val added = app.kind != Kind.CLAUDE && (Apps.find(app.id) == null || failed.any { it.app.id == app.id && it.added })
         Apps.add(app)
-        if (hasOwnIcon(app) && !Apps.iconFile(app).exists()) Apps.saveIcon(app, AppIcons.letter(shell.activity, app))
+        if (hasOwnIcon(app) && app.id != Apps.BRAVE.id && !Apps.iconFile(app).exists()) Apps.saveIcon(app, AppIcons.letter(shell.activity, app))
         if (isReady(shell, app)) { findIcon(shell, app); done() } else start(Job(shell, app, added, repair = false, done))
     }
 
@@ -159,8 +159,9 @@ object Installer {
             if (job.repair) apt(linux, "install", "--reinstall", "claude-desktop", progress = second)
         } else {
             val isVsCode = "code" in app.packages
+            val source = SOURCES.find { it.name in app.packages }
             try {
-                if (isVsCode) addVsCodeSource(linux)
+                if (source != null) add(linux, source)
                 if (needs(app).isNotEmpty()) {
                     val bundle = makeBundle(linux, app)
                     linux.installPackages(bundle, progress = first)
@@ -168,7 +169,7 @@ object Installer {
                 }
             } catch (e: Throwable) {
                 // Une source inutilisable empêcherait toutes les installations suivantes.
-                if (isVsCode && !linux.hasPackage("code")) linux.file(VSCODE_SOURCE).delete()
+                if (source != null && !linux.hasPackage(source.name)) linux.file(source.file).delete()
                 throw e
             }
             if (job.repair && app.packages.isNotEmpty()) apt(linux, "install", "--reinstall", *app.packages.toTypedArray(), progress = second)
@@ -176,6 +177,7 @@ object Installer {
             if (isVsCode) linux.run("timeout 180 /usr/share/code/bin/code --no-sandbox --user-data-dir=/root/.config/Code --install-extension MS-CEINTL.vscode-language-pack-fr")
         }
         apt(linux, "clean")
+        linux.hasPackage("")        // relit la liste ici : le fil principal la trouvera prête
     }
 
     private fun apt(linux: Linux, vararg command: String, progress: (Float) -> Unit = {}) =
@@ -212,18 +214,26 @@ object Installer {
         return "/var/tmp/$name.deb"
     }
 
-    /** Le dépôt officiel de Microsoft, avec sa clé écrite dedans : elle ne vaut que pour lui. VS Code le voit et n'en ajoute pas d'autre. */
-    private fun addVsCodeSource(linux: Linux) {
-        val source = linux.file(VSCODE_SOURCE)
-        if (source.parentFile!!.listFiles().orEmpty().any { it.isFile && VSCODE_SITE in it.readText() }) return
+    /** Ajoute un dépôt et sa clé, qui ne vaut que pour lui : écrite dans le fichier, ou à part dans [Source.ring]. */
+    private fun add(linux: Linux, source: Source) {
+        val file = linux.file(source.file)
+        if (file.parentFile!!.listFiles().orEmpty().any { it.isFile && source.site in it.readText() }) return
         if (!linux.hasPackage("ca-certificates")) linux.installPackages("ca-certificates")
-        val key = AppIcons.download(URL("https://packages.microsoft.com/keys/microsoft.asc"))?.second?.let { String(it) }.orEmpty()
-        if ("BEGIN PGP PUBLIC KEY BLOCK" !in key) throw IOException("Clé de VS Code illisible")
-        val lines = key.trim().lines().joinToString("\n") { " " + it.trim().ifEmpty { "." } }
+        val key = AppIcons.download(URL(source.key))?.second ?: throw IOException("Clé de ${source.name} introuvable")
+        val signed = if (source.ring != null) {
+            // Une clé binaire commence par un octet au bit fort ; une page d'erreur, jamais.
+            if (key.isEmpty() || key[0] >= 0) throw IOException("Clé de ${source.name} illisible")
+            linux.file(source.ring).apply { parentFile!!.mkdirs(); writeBytes(key); setReadable(true, false) }
+            " ${source.ring}"
+        } else {
+            val text = String(key)
+            if ("BEGIN PGP PUBLIC KEY BLOCK" !in text) throw IOException("Clé de ${source.name} illisible")
+            "\n" + text.trim().lines().joinToString("\n") { " " + it.trim().ifEmpty { "." } }
+        }
         // Renommer évite un fichier à moitié écrit, qui bloquerait apt.
-        File(source.path + ".tmp").apply {
-            writeText("Types: deb\nURIs: $VSCODE_SITE\nSuites: stable\nComponents: main\nSigned-By:\n$lines\n")
-            if (!renameTo(source)) throw IOException("Impossible d'écrire $source")
+        File(file.path + ".tmp").apply {
+            writeText("Types: deb\nURIs: ${source.site}\nSuites: stable\nComponents: main\nArchitectures: arm64\nSigned-By:$signed\n")
+            if (!renameTo(file)) throw IOException("Impossible d'écrire $file")
         }
     }
 
@@ -262,7 +272,13 @@ object Installer {
     }
 
     private const val BUNDLE = "korn-"
-    private const val VSCODE_SITE = "https://packages.microsoft.com/repos/code"
-    private const val VSCODE_SOURCE = "/etc/apt/sources.list.d/vscode.sources"
+
+    /** Un dépôt officiel hors d'Ubuntu, pour le paquet [name]. Fichiers nommés comme ceux de l'éditeur : il n'en ajoute pas d'autre. */
+    private class Source(val name: String, val site: String, val key: String, val file: String, val ring: String? = null)
+    private val SOURCES = listOf(
+        Source("code", "https://packages.microsoft.com/repos/code", "https://packages.microsoft.com/keys/microsoft.asc", "/etc/apt/sources.list.d/vscode.sources"),
+        Source("brave-browser", "https://brave-browser-apt-release.s3.brave.com", "https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg",
+            "/etc/apt/sources.list.d/brave-browser-release.sources", "/usr/share/keyrings/brave-browser-archive-keyring.gpg"),
+    )
     private val SHARED = LinuxScreen.PACKAGES.toList() + listOf("ca-certificates", "gnome-keyring", "git", "curl", "claude-desktop", "claude-code")
 }

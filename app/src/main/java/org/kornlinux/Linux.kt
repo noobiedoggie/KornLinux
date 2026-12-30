@@ -53,6 +53,7 @@ class Linux(private val context: Context) {
         listOf(projects, downloads, File(root, PHONE)).forEach { it.mkdirs() }
         shared.mkdirs()
         copyTools()
+        hasPackage("")      // lue ici : le premier toucher d'une icône n'attend pas
         // Sans liste de paquets, « apt install » ne trouve rien. Hors ligne, on réessaiera au prochain lancement.
         if (File(root, "var/lib/apt/lists").list().orEmpty().none { "_Packages" in it }) updatePackages(progress)
     }
@@ -143,16 +144,24 @@ class Linux(private val context: Context) {
         return process.waitFor()
     }
 
-    /** Vrai si ce paquet Ubuntu est installé. */
+    private class Packages(val date: Long, val size: Long, val names: Set<String>)
+    @Volatile private var packages = Packages(-1, -1, emptySet())
+
+    /** Vrai si ce paquet Ubuntu est installé. La liste, de plusieurs Mo, n'est relue que si Ubuntu l'a changée. */
     fun hasPackage(name: String): Boolean {
         val status = File(root, "var/lib/dpkg/status")
-        var current = false
-        return status.exists() && status.useLines { lines ->
-            lines.any { line ->
-                if (line.startsWith("Package: ")) current = line == "Package: $name"
-                current && line == "Status: install ok installed"
-            }
+        val date = status.lastModified()
+        val size = status.length()
+        packages.takeIf { it.date == date && it.size == size }?.let { return name in it.names }
+        val names = mutableSetOf<String>()
+        var current = ""
+        if (size > 0) status.forEachLine { line ->
+            if (line.startsWith("Package: ")) current = line.substring(9)
+            // « hold » aussi : une version choisie dans les réglages reste installée, même si Ubuntu ne la met plus à jour.
+            else if (line.startsWith("Status: ") && line.endsWith(" ok installed")) names += current
         }
+        packages = Packages(date, size, names)
+        return name in names
     }
 
     /**

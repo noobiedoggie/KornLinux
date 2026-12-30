@@ -32,6 +32,9 @@ abstract class Screen(val shell: Shell, val app: App) : FrameLayout(shell.activi
     open fun onShow() {}
     open fun onHide() {}
 
+    /** Un geste commence qui peut faire quitter l'appli : dernier moment pour en garder une image. */
+    open fun onLeaving() {}
+
     /** L'appli était déjà ouverte et doit ouvrir autre chose. */
     open fun onArgument(argument: String) {}
 
@@ -66,8 +69,8 @@ class Options(context: Context) {
     /** Mode Concentration : notifications masquées, sauf appels et alarmes. */
     var focus by flag("concentration", false)
 
-    /** Mode Verrouillé : écran épinglé. */
-    var locked by flag("verrouille", false)
+    /** Mode Verrouillé : les menus et les gestes d'Android ne répondent plus. */
+    var locked by flag("bloque", true)
 
     /** L'avertissement sur l'isolation de Claude a été lu. */
     var isolationSeen by flag("isolation", false)

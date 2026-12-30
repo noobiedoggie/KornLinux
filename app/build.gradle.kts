@@ -19,8 +19,8 @@ android {
         minSdk = 30
         // À partir de 29, Android interdit de lancer des programmes installés après coup.
         targetSdk = 28
-        versionCode = 6
-        versionName = "1.0.4"
+        versionCode = 7
+        versionName = "1.1.0"
         ndk { abiFilters += abi }
     }
     signingConfigs {
@@ -32,7 +32,12 @@ android {
         }
     }
     buildTypes {
-        release { signingConfig = signingConfigs.findByName("korn") }
+        release {
+            signingConfig = signingConfigs.findByName("korn")
+            // Retire ce qui ne sert pas et optimise le reste : moins de code à charger, moins d'images perdues.
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
     }
     sourceSets["main"].assets.srcDir("src/$abi/assets")
     androidResources { noCompress += "bin" }
@@ -53,6 +58,8 @@ dependencies {
     implementation(project(":terminal-view"))
     implementation(project(":x11"))
     implementation("androidx.webkit:webkit:1.18.0")
+    // Donne à Android la liste baseline-prof.txt : il compile d'avance l'interface, fluide dès les premières ouvertures.
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
 }

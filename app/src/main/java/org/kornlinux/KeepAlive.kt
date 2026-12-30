@@ -31,6 +31,9 @@ object KeepAlive {
     fun start(context: Context) { context.startForegroundService(Intent(context, KeepAliveService::class.java)) }
     fun stop(context: Context) { context.stopService(Intent(context, KeepAliveService::class.java)) }
 
+    /** Comme le bouton « Quitter » de la notification, inaccessible quand les menus d'Android sont bloqués. */
+    fun quit(context: Context) { context.startService(Intent(context, KeepAliveService::class.java).setAction(KeepAliveService.QUIT)) }
+
     /** Android laisse KornLinux travailler écran éteint. */
     fun isUnrestricted(context: Context) =
         context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
@@ -109,27 +112,31 @@ class KeepAliveService : Service() {
         }, 1000)
     }
 
-    private companion object {
-        const val CHANNEL = "ouvert"
+    companion object {
+        private const val CHANNEL = "ouvert"
         const val QUIT = "quitter"
     }
 }
 
 /** Modes Concentration, Verrouillé et Performances. */
 object Modes {
-    private var lockAsked = false
+    /** La question d'Android a déjà été posée pour cette visite : ne pas insister après un refus. */
+    private var asked = false
+    private var shizukuAsked = false
 
     /** KornLinux passe devant : applique les modes choisis. */
     fun enter(shell: Shell) {
         focus(shell, shell.options.focus)
-        // Une seule fois par lancement : ne pas insister si l'utilisateur a refusé ou est sorti.
-        if (shell.options.locked && !lockAsked) lock(shell)
+        lock(shell)
         Performance.open(shell)
         suggestBattery(shell)
     }
 
     /** KornLinux passe derrière ou se ferme : remet les réglages du téléphone. */
-    fun leave(shell: Shell) = focus(shell, false)
+    fun leave(shell: Shell) {
+        focus(shell, false)
+        Performance.release()
+    }
 
     fun canFocus(context: Context) = context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
 
@@ -157,26 +164,70 @@ object Modes {
     fun isLocked(context: Context) =
         context.getSystemService(ActivityManager::class.java).lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
 
-    /** Épingle l'écran : Android demande confirmation, puis KornLinux rappelle comment sortir. */
+    /**
+     * Rend inaccessibles les menus du haut et le geste du bas, et cache leur barre. Avec Shizuku, sans question ; sinon par
+     * l'épinglage d'Android, qui demande confirmation. À rappeler à chaque retour devant : sans effet si c'est déjà fait.
+     */
     fun lock(shell: Shell) {
-        lockAsked = true
+        val activity = shell.activity
+        if (!shell.options.locked || !activity.hasWindowFocus()) return
+        when (Performance.state(activity)) {
+            Performance.State.READY -> if (!isLocked(activity) || !Performance.isGuarding) Performance.guard(shell) { error ->
+                if (error != null) shell.linux.log("Verrouillé, Shizuku : $error")
+                if (isLocked(activity)) explain(shell) else if (error != null) pin(shell)
+            }
+            // Une seule fois par lancement, et seulement si Shizuku tourne : il évite la question d'Android à chaque ouverture.
+            Performance.State.REFUSED -> if (shizukuAsked) pin(shell) else {
+                shizukuAsked = true
+                Performance.request { lock(shell) }
+            }
+            else -> pin(shell)
+        }
+    }
+
+    /** Épingle l'écran : Android demande confirmation, une fois par visite. */
+    private fun pin(shell: Shell) {
+        if (asked || isLocked(shell.activity)) return
+        asked = true
         // Android refuse tant que KornLinux n'est pas vraiment devant.
         later(shell, 500) {
             if (!shell.options.locked) return@later
             runCatching { shell.activity.startLockTask() }.onFailure { shell.linux.log("Verrouillé : $it") }
             remind(shell, 60)
         }
+        // Shizuku met parfois quelques secondes à répondre : il prend alors le relais.
+        Performance.whenReady { lock(shell) }
     }
 
     /** Attend la réponse à la question d'Android, qui n'est pas transmise à l'appli. */
     private fun remind(shell: Shell, tries: Int) {
-        if (isLocked(shell.activity)) shell.notice(shell.activity.getString(R.string.settings_locked_reminder), shell.activity.getString(R.string.settings_ok))
-        else if (tries > 0) later(shell, 1000) { remind(shell, tries - 1) }
+        if (isLocked(shell.activity)) explain(shell) else if (tries > 0) later(shell, 1000) { remind(shell, tries - 1) }
+    }
+
+    /** Dit une seule fois comment sortir. */
+    private fun explain(shell: Shell) {
+        val store = state(shell.activity)
+        if (store.getBoolean("sortie expliquée", false)) return
+        store.edit().putBoolean("sortie expliquée", true).apply()
+        shell.notice(shell.activity.getString(R.string.settings_locked_reminder), shell.activity.getString(R.string.settings_ok))
+    }
+
+    /** Laisse passer un écran d'Android demandé par l'utilisateur ; tout se reverrouille au retour. */
+    fun pause(shell: Shell) {
+        asked = false
+        if (Performance.release()) return
+        if (isLocked(shell.activity)) runCatching { shell.activity.stopLockTask() }.onFailure { shell.linux.log("Verrouillé : $it") }
     }
 
     fun unlock(shell: Shell) {
         shell.options.locked = false
-        if (isLocked(shell.activity)) runCatching { shell.activity.stopLockTask() }.onFailure { shell.linux.log("Verrouillé : $it") }
+        pause(shell)
+    }
+
+    /** Ferme KornLinux et tout ce qui tourne dans Linux. */
+    fun quit(shell: Shell) {
+        pause(shell)
+        KeepAlive.quit(shell.activity)
     }
 
     private fun later(shell: Shell, delay: Long, action: () -> Unit) {

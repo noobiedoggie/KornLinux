@@ -198,6 +198,9 @@ class BrowserTab(
             setSupportZoom(false)
             setSupportMultipleWindows(true)
         }
+        // Android dit à chaque site le nom de l'appli qui l'affiche : certains refusent alors de marcher comme dans un vrai navigateur.
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST))
+            WebSettingsCompat.setRequestedWithHeaderOriginAllowList(page.settings, emptySet())
         // Refusés par défaut, mais beaucoup de connexions et de paiements intégrés en ont besoin, comme dans Chrome.
         CookieManager.getInstance().setAcceptThirdPartyCookies(page, true)
         applyDesktop(page)
@@ -623,8 +626,8 @@ class BrowserTab(
 
     companion object {
         private const val GOOGLE_LOGIN = "accounts.google.com"
-        /** Largeur d'une page en plein écran, comme sur un petit ordinateur portable. */
-        private const val DESKTOP_WIDTH = 1200
+        /** Largeur d'une page en plein écran : à partir de là, les sites montrent tous leur version ordinateur. */
+        private const val DESKTOP_WIDTH = 1280
         /** Un téléchargement lancé plus longtemps après le dernier toucher demande d'abord. */
         private const val TOUCH_DELAY = 5000
 
@@ -652,29 +655,18 @@ class BrowserTab(
                 .build()
         }
 
-        /**
-         * Donne à la page une largeur d'ordinateur, même si elle demande celle d'un téléphone. L'échelle est fixe : sur une moitié
-         * d'écran, la page a une moitié de largeur, comme une fenêtre de PC.
-         */
+        private var script = ""
+
+        /** Ce qui fait voir un ordinateur à la page, avant ses propres scripts : res/raw/computer.js. */
         private fun desktopScript(context: Context): String {
-            val screen = context.resources.displayMetrics.run { maxOf(widthPixels, heightPixels) / density }
-            val scale = "%.3f".format(Locale.ROOT, (screen / DESKTOP_WIDTH).coerceAtMost(1f))
-            return DESKTOP_SCRIPT.replace("SCALE", scale)
+            if (script.isEmpty()) {
+                val screen = context.resources.displayMetrics.run { maxOf(widthPixels, heightPixels) / density }
+                val scale = "%.3f".format(Locale.ROOT, (screen / DESKTOP_WIDTH).coerceAtMost(1f))
+                script = context.resources.openRawResource(R.raw.computer).bufferedReader().use { it.readText() }
+                    .replace("SCALE", scale).replace("WIDTH", "1920").replace("HEIGHT", "1080")
+            }
+            return script
         }
-        private const val DESKTOP_SCRIPT = """(function(){
-            Object.defineProperty(Navigator.prototype, 'platform', {configurable: true, enumerable: true, get: function() { return 'Linux x86_64' }});
-            if (window !== top) return;
-            var wanted = 'width=device-width,initial-scale=SCALE', fix = function() {
-                document.querySelectorAll('meta[name=viewport i]').forEach(function(m) { if (m.content !== wanted) m.content = wanted });
-            }, watch = new MutationObserver(fix);
-            fix();
-            watch.observe(document, {childList: true, subtree: true});
-            addEventListener('DOMContentLoaded', function() {
-                watch.disconnect();
-                fix();
-                if (document.head) watch.observe(document.head, {childList: true, subtree: true, attributeFilter: ['content']});
-            });
-        })()"""
 
         /** Un texte rendu par evaluateJavascript arrive en JSON. */
         fun decode(json: String?) = runCatching { JSONTokener(json).nextValue() as? String }.getOrNull().orEmpty()

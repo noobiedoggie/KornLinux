@@ -1,14 +1,15 @@
 package org.kornlinux
 
-import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
@@ -17,6 +18,8 @@ import android.widget.ImageView
 import android.widget.TextClock
 import kotlin.math.abs
 import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sign
 
 /** L'accueil : l'heure et les icônes. */
 @SuppressLint("ViewConstructor")
@@ -27,6 +30,7 @@ class HomeView(private val shell: Shell, private val desk: Desk) : GestureLayer(
     private val clock = TextClock(context).apply {
         textSize = 28f
         setTextColor(Ui.WHITE)
+        fontFeatureSettings = "tnum"        // les chiffres gardent leur place d'une minute à l'autre
         gravity = Gravity.CENTER
         minWidth = dp(140)
         setOnClickListener { shell.open(Apps.SETTINGS) }
@@ -75,15 +79,36 @@ class HomeView(private val shell: Shell, private val desk: Desk) : GestureLayer(
 
     fun showProgress() = grid.icons.forEach { it.progress = Installer.progress[it.app.id] }
 
+    /** Ce qui représente [app] sur la page visible de l'accueil. */
+    private fun view(app: App?): View? = when (app?.kind) {
+        null -> null
+        Kind.SETTINGS -> clock
+        Kind.CATALOG -> plus
+        else -> grid.icons.find { it.app.id == app.id }?.takeIf { it.x - grid.scrollX in 0f..width.toFloat() }
+    }
+
+    /** L'image de son icône, si elle est visible. */
+    fun face(app: App): Bitmap? = (view(app) as? IconView)?.face
+
+    /** Cache l'icône de [app] pendant que son écran y rentre ou en sort ; nul : elles sont toutes là. */
+    fun away(app: App?) {
+        hidden?.alpha = 1f
+        hidden = view(app)?.apply { alpha = 0f }
+    }
+    private var hidden: View? = null
+
+    /** L'accueil derrière une appli, à 0 : plus petit et plus sombre. À 1, il est à sa place. */
+    fun recede(t: Float) {
+        scaleX = 0.88f + 0.12f * t
+        scaleY = scaleX
+        alpha = 0.2f + 0.8f * t
+    }
+
     /** Où se trouve [app] sur l'accueil : son écran en sort et y retourne. */
     fun anchor(app: App?): RectF {
-        val view: View? = when (app?.kind) {
-            Kind.SETTINGS -> clock
-            Kind.CATALOG -> plus
-            else -> grid.icons.find { it.app.id == app?.id }
-        }
+        val view = view(app)
         val left = if (view is IconView) view.x - grid.scrollX else view?.x ?: -1f
-        if (view == null || left !in 0f..width.toFloat()) return RectF(width / 2f - dp(28), height / 2f - dp(28), width / 2f + dp(28), height / 2f + dp(28))
+        if (view == null) return RectF(width / 2f - dp(28), height / 2f - dp(28), width / 2f + dp(28), height / 2f + dp(28))
         return RectF(left, view.y, left + view.width, view.y + view.height)
     }
 
@@ -163,9 +188,13 @@ class HomeView(private val shell: Shell, private val desk: Desk) : GestureLayer(
         super.dispatchDraw(canvas)
         if (grid.pages < 2) return
         val step = dp(12)
+        val unit = resources.displayMetrics.density
+        dot.color = Ui.WHITE
         repeat(grid.pages) {
-            dot.color = if (it == grid.page) Ui.WHITE else Ui.GREY
-            canvas.drawCircle(width / 2f + step * (it - (grid.pages - 1) / 2f), height - dp(8f).toFloat(), dp(if (it == grid.page) 3 else 2).toFloat(), dot)
+            // Le point de la page qui arrive grossit avec elle.
+            val near = (1 - abs(grid.position - it)).coerceIn(0f, 1f)
+            dot.alpha = (110 + 145 * near).toInt()
+            canvas.drawCircle(width / 2f + step * (it - (grid.pages - 1) / 2f), height - 8 * unit, (2 + near) * unit, dot)
         }
     }
 
@@ -189,7 +218,16 @@ class IconGrid(context: Context) : ViewGroup(context) {
 
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val smooth = DecelerateInterpolator()
-    private var scroller: ObjectAnimator? = null
+    private val speed = VelocityTracker.obtain()
+    private val scroll = Spring()
+    private val motor = Motor { dt ->
+        scroll.step(dt)
+        val still = scroll.isStill(0.5f)
+        scrollX = (if (still) scroll.target else scroll.value).roundToInt()
+        !still
+    }
+    /** Page affichée, à virgule pendant un glissement. */
+    val position get() = if (width == 0) 0f else scrollX.toFloat() / width
     private var columns = 3
     private var rows = 1
     private var size = 0
@@ -197,6 +235,8 @@ class IconGrid(context: Context) : ViewGroup(context) {
     private var top = 0f
     private var startX = 0f
     private var startScroll = 0
+    /** Attrapée en plein mouvement, une page ne laisse pas toucher ses icônes. */
+    private var caught = false
 
     /** Calcule la grille et y place chaque icône. */
     fun arrange(animate: Boolean) {
@@ -253,7 +293,7 @@ class IconGrid(context: Context) : ViewGroup(context) {
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) = icons.forEach { it.layout(0, 0, size, size) }
 
     override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
-        scroller?.cancel()
+        motor.stop()
         arrange(animate = false)
         scrollTo(page * w, 0)
     }
@@ -291,34 +331,51 @@ class IconGrid(context: Context) : ViewGroup(context) {
     override fun onScrollChanged(x: Int, y: Int, oldX: Int, oldY: Int) {
         super.onScrollChanged(x, y, oldX, oldY)
         lifted?.let { it.translationX += x - oldX }     // elle reste sous le doigt
+        onPage()
     }
 
     // Pages
 
-    /** Glisse vers la page [to] ; faux si elle n'existe pas. */
-    fun showPage(to: Int): Boolean {
+    /** Glisse vers la page [to] à partir de la vitesse du doigt ; faux si elle n'existe pas. */
+    fun showPage(to: Int, from: Float = 0f): Boolean {
         if (to !in 0 until pages) return false
         page = to
         onPage()
-        scroller?.cancel()
-        scroller = ObjectAnimator.ofInt(this, "scrollX", to * width).apply { duration = 220; interpolator = smooth; start() }
+        scroll.put(scrollX.toFloat())
+        scroll.velocity = from
+        scroll.aim(to * width.toFloat(), 0.36f)
+        motor.start()
         return true
     }
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) start(event)
-        return event.actionMasked == MotionEvent.ACTION_MOVE && pages > 1 && abs(event.x - startX) > slop
+        return caught || event.actionMasked == MotionEvent.ACTION_MOVE && pages > 1 && abs(event.x - startX) > slop
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (pages < 2) return true
+        if (event.actionMasked != MotionEvent.ACTION_DOWN) speed.addMovement(event)
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> start(event)
-            MotionEvent.ACTION_MOVE -> { scroller?.cancel(); scrollX = (startScroll + startX - event.x).toInt().coerceIn(0, (pages - 1) * width) }
+            MotionEvent.ACTION_DOWN -> if (!caught) start(event)
+            MotionEvent.ACTION_MOVE -> {
+                motor.stop()
+                val at = startScroll + startX - event.x
+                val inside = at.coerceIn(0f, (pages - 1) * width.toFloat())
+                // Au bout, la page résiste.
+                scrollX = (inside + (at - inside) / 3).roundToInt()
+            }
             MotionEvent.ACTION_UP -> {
+                speed.computeCurrentVelocity(1000, dp(4000).toFloat())
+                val pace = -speed.xVelocity
                 val moved = startX - event.x
-                if (abs(moved) < dp(48) || !showPage(page + if (moved > 0) 1 else -1)) showPage(page)
+                val turn = when {
+                    abs(pace) > dp(300) -> sign(pace).toInt()
+                    abs(moved) > width / 3 -> sign(moved).toInt()
+                    else -> 0
+                }
+                showPage((page + turn).coerceIn(0, pages - 1), pace)
             }
             MotionEvent.ACTION_CANCEL -> showPage(page)
         }
@@ -326,8 +383,12 @@ class IconGrid(context: Context) : ViewGroup(context) {
     }
 
     private fun start(event: MotionEvent) {
+        caught = motor.isRunning && abs(scroll.value - scroll.target) > slop
+        if (caught) motor.stop()
         startX = event.x
         startScroll = scrollX
+        speed.clear()
+        speed.addMovement(event)
     }
 
     private companion object {

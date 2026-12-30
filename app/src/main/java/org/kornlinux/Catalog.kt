@@ -46,9 +46,10 @@ object Catalog {
             tool("nano", "nano", "cd ~/Projets; nano", R.string.catalog_nano, 0xFF6A1B9A, 1, "nano"),
             tool("ncdu", "ncdu", "ncdu -x /", R.string.catalog_ncdu, 0xFF00838F, 1, "ncdu"),
 
+            entry(Apps.BRAVE, R.string.catalog_brave, 0xFFFB542B, 650),
             // Le vrai programme : le script « code » rend la main aussitôt, ce qui fermerait l'écran graphique.
             software("vscode", "VS Code", "/usr/share/code/code --no-sandbox --disable-gpu --password-store=basic --user-data-dir=/root/.config/Code " +
-                "--locale=fr --force-device-scale-factor=\$KORN_SCALE --gtk-version=3", R.string.catalog_vscode, 0xFF0078D4, 1400, GTK + listOf("code", "git")),
+                "--disable-smooth-scrolling --locale=fr --force-device-scale-factor=\$KORN_SCALE --gtk-version=3", R.string.catalog_vscode, 0xFF0078D4, 1400, GTK + listOf("code", "git")),
             software("libreoffice", "LibreOffice", "SAL_USE_VCLPLUGIN=gtk3 libreoffice", R.string.catalog_libreoffice, 0xFF18A303, 680,
                 GTK + listOf("libreoffice-writer", "libreoffice-calc", "libreoffice-impress", "libreoffice-gtk3", "libreoffice-l10n-fr",
                     "hunspell-fr", "fonts-liberation", "fonts-crosextra-carlito", "fonts-crosextra-caladea")),
@@ -91,7 +92,7 @@ object Catalog {
 
     /** Logiciels présents dans Linux, à proposer pour l'accueil. À appeler hors du fil principal. */
     fun present(context: Context, linux: Linux): List<CatalogEntry> =
-        programs(linux).filter { it.visible && program(it.command) != "claude-desktop" }.map {
+        programs(linux).filter { it.visible && program(it.command) !in listOf("claude-desktop", "brave-browser-stable") }.map {
             // shortcut: l'écran entier est agrandi, donc un peu moins net ; à affiner en lisant si le logiciel utilise GTK 3 ou Qt.
             CatalogEntry(App("linux-" + it.id, it.name, if (it.terminal) Kind.TOOL else Kind.DESKTOP, it.command),
                 context.getString(R.string.catalog_present_text), icon = AppIcons.file(linux, it.icon))

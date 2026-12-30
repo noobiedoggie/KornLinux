@@ -16,7 +16,9 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
+import android.view.WindowInsetsAnimation
 import android.view.WindowInsetsController
+import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -79,7 +81,11 @@ class MainActivity : Activity(), Shell {
         Bus.start(this)
         val desk = Desk(this, ::create)
         this.desk = desk
-        show(desk)
+        // Le logo s'efface en grandissant un peu, et l'accueil arrive derrière lui.
+        val logo = stage.getChildAt(0)
+        stage.addView(desk, 0)
+        logo.animate().alpha(0f).scaleX(1.12f).scaleY(1.12f).setDuration(280).setInterpolator(SMOOTH).withEndAction { stage.removeView(logo) }
+        desk.arrive()
         stage.requestApplyInsets()
         Modes.enter(this)
         handle(intent)
@@ -117,23 +123,40 @@ class MainActivity : Activity(), Shell {
     override fun home() { desk?.home() }
 
     override fun notice(text: String, label: String?, action: () -> Unit) {
-        stage.removeView(notice)
+        notice?.let(::dismiss)
         val row = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             background = surface(16f)
             setPadding(dp(18), dp(8), dp(8), dp(8))
             minimumHeight = dp(56)
             addView(label(text), LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, 1f))
-            if (label != null) addView(button(label) { stage.removeView(this); action() })
+            if (label != null) addView(button(label) { dismiss(this); action() })
             else setPadding(dp(18), dp(8), dp(18), dp(8))
-            setOnClickListener { stage.removeView(this) }
+            setOnClickListener { dismiss(this) }
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         notice = row
         stage.addView(row, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = stage.dp(48) })
         row.alpha = 0f
-        row.animate().alpha(1f).setDuration(150)
-        row.postDelayed({ stage.removeView(row) }, if (label == null) 4000 else 10_000)
+        row.scaleX = 0.94f
+        row.scaleY = 0.94f
+        row.translationY = row.dp(28).toFloat()
+        row.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(320).interpolator = SMOOTH
+        row.postDelayed({ dismiss(row) }, if (label == null) 4000 else 10_000)
+    }
+
+    private fun dismiss(row: View) {
+        if (notice === row) notice = null
+        if (!row.isEnabled || row.parent == null) return
+        row.isEnabled = false       // un second toucher pendant qu'elle part ne compte pas
+        row.animate().alpha(0f).scaleX(0.96f).scaleY(0.96f).translationY(row.dp(16).toFloat()).setDuration(180).setInterpolator(SMOOTH)
+            .withEndAction { stage.removeView(row) }
+    }
+
+    /** Un écran d'une autre appli ne s'ouvre pas tant que KornLinux est verrouillé ; ceux qui répondent s'ouvrent par-dessus. */
+    override fun startActivityForResult(intent: Intent, request: Int, options: Bundle?) {
+        if (request < 0) Modes.pause(this)
+        @Suppress("DEPRECATION") super.startActivityForResult(intent, request, options)
     }
 
     override fun startForResult(intent: Intent, then: (Int, Intent?) -> Unit) {
@@ -198,13 +221,34 @@ class MainActivity : Activity(), Shell {
             val used: Insets = insets.getInsets(WindowInsets.Type.displayCutout())
             val corners = view.dp(20)     // coins arrondis de l'écran
             view.setPadding(maxOf(used.left, corners), used.top, maxOf(used.right, corners), used.bottom)
-            desk?.keyboard((insets.getInsets(WindowInsets.Type.ime()).bottom - used.bottom).coerceAtLeast(0))
+            desk?.keyboard(keyboard(insets))
             WindowInsets.CONSUMED
         }
+        stage.setWindowInsetsAnimationCallback(object : WindowInsetsAnimation.Callback(DISPATCH_MODE_STOP) {
+            private var moving: WindowInsetsAnimation? = null
+            override fun onPrepare(animation: WindowInsetsAnimation) {
+                if (animation.typeMask and WindowInsets.Type.ime() == 0) return
+                moving = animation
+                desk?.holdKeyboard()
+            }
+            override fun onProgress(insets: WindowInsets, running: List<WindowInsetsAnimation>): WindowInsets {
+                if (moving != null) desk?.followKeyboard(keyboard(insets))
+                return insets
+            }
+            override fun onEnd(animation: WindowInsetsAnimation) {
+                if (animation !== moving) return
+                moving = null
+                desk?.followKeyboard(null)
+            }
+        })
         display?.supportedModes?.filter { it.physicalWidth == display!!.mode.physicalWidth }?.maxByOrNull { it.refreshRate }
             ?.let { window.attributes = window.attributes.apply { preferredDisplayModeId = it.modeId } }
         hideBars()
     }
+
+    /** Hauteur prise par le clavier au bas du bureau. */
+    private fun keyboard(insets: WindowInsets) =
+        (insets.getInsets(WindowInsets.Type.ime()).bottom - insets.getInsets(WindowInsets.Type.displayCutout()).bottom).coerceAtLeast(0)
 
     private fun hideBars() {
         window.insetsController?.apply {
@@ -215,7 +259,9 @@ class MainActivity : Activity(), Shell {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) hideBars()
+        if (!hasFocus) return
+        hideBars()
+        if (desk != null) Modes.lock(this)
     }
 
     override fun onStart() {
@@ -247,8 +293,10 @@ class MainActivity : Activity(), Shell {
         }
     }
 
-    private companion object {
+    companion object {
         /** Part de la barre de progression du premier lancement prise par Linux, le reste étant Claude. */
         const val LINUX_SHARE = 0.3f
+        /** Part vite, arrive en douceur. */
+        val SMOOTH = PathInterpolator(0.2f, 0f, 0f, 1f)
     }
 }

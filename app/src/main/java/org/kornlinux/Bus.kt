@@ -46,6 +46,7 @@ object Bus {
             "texte" -> screens[value]?.onTextField(true)
             "rien" -> screens[value]?.onTextField(false)
             "reduit" -> screens[value]?.onMinimized()
+            "ferme" -> screens[value]?.onEmptied()
             "vide" -> screens[value]?.onWindows(false)
             "fenetre" -> screens[value]?.onWindows(true)
             "ouvrir" -> shell?.let { open(it, value) }
@@ -59,6 +60,8 @@ object Bus {
         val path = if (target.startsWith("/")) target else uri.path.takeIf { uri.scheme == "file" }
         when {
             path != null -> if (path.endsWith(".html")) shell.open(Apps.BROWSER, path, beside = true) else shell.open(Apps.FILES, path)
+            // Fin de la connexion à Claude faite dans Brave.
+            uri.scheme == "claude" -> shell.open(Apps.CLAUDE, target)
             uri.scheme != "http" && uri.scheme != "https" -> shell.linux.log("Lien refusé : ${uri.scheme}")
             host == "localhost" || host == "127.0.0.1" -> shell.open(Apps.BROWSER, target, beside = true)
             // La connexion se fait dans le navigateur du téléphone : KornLinux ne voit jamais le mot de passe.

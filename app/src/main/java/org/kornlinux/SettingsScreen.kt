@@ -131,6 +131,12 @@ class SettingsScreen(shell: Shell, app: App, argument: String?) : Screen(shell, 
             options.locked = it
             if (it) Modes.lock(shell) else Modes.unlock(shell)
         }
+        if (options.locked && Performance.state(context) != Performance.State.READY)
+            main.row(s(R.string.settings_locked_shizuku), s(R.string.settings_locked_shizuku_detail)) {
+                if (Performance.state(context) == Performance.State.REFUSED) Performance.request { granted -> refresh(); if (granted) Modes.lock(shell) }
+                else openShizuku()
+            }
+        main.row(s(R.string.settings_exit), s(R.string.settings_exit_detail), ::exit)
 
         main.group(R.string.settings_about)
         main.row(s(R.string.settings_version, BuildConfig.VERSION_NAME), s(R.string.settings_version_detail))
@@ -322,11 +328,10 @@ class SettingsScreen(shell: Shell, app: App, argument: String?) : Screen(shell, 
 
     /** Fait choisir un fichier dans la fenêtre d'Android. */
     private fun pick(intent: Intent, then: (Uri) -> Unit) {
-        if (!Work.isBusy(shell)) unlocked {
-            try {
-                shell.startForResult(intent.addCategory(Intent.CATEGORY_OPENABLE)) { _, data -> data?.data?.let(then) }
-            } catch (e: ActivityNotFoundException) { shell.notice(s(R.string.settings_no_screen)) }
-        }
+        if (Work.isBusy(shell)) return
+        try {
+            shell.startForResult(intent.addCategory(Intent.CATEGORY_OPENABLE)) { _, data -> data?.data?.let(then) }
+        } catch (e: ActivityNotFoundException) { shell.notice(s(R.string.settings_no_screen)) }
     }
 
     private fun lastBackup() =
@@ -382,20 +387,12 @@ class SettingsScreen(shell: Shell, app: App, argument: String?) : Screen(shell, 
     }
 
     /** Ouvre le premier de ces écrans d'Android qui existe et accepte de s'ouvrir. */
-    private fun launch(vararg intents: Intent) = unlocked {
+    private fun launch(vararg intents: Intent) {
         val opened = intents.any { runCatching { activity.startActivity(it) }.isSuccess }
         if (!opened) shell.notice(s(R.string.settings_no_screen))
     }
 
-    /** Le mode Verrouillé bloque les autres applis sans rien dire : on propose d'abord de le couper. */
-    private fun unlocked(action: () -> Unit) {
-        if (!Modes.isLocked(context)) return action()
-        shell.notice(s(R.string.settings_locked_blocks), s(R.string.settings_locked_stop)) {
-            Modes.unlock(shell)
-            refresh()
-            action()
-        }
-    }
+    private fun exit() = activity.confirm(s(if (Claude.busy) R.string.settings_exit_working else R.string.settings_exit_question), s(R.string.settings_quit)) { Modes.quit(shell) }
 
     // Licences
 

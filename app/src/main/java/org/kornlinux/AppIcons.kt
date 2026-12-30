@@ -5,7 +5,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Shader
 import android.net.Uri
 import android.os.SystemClock
 import android.text.Html
@@ -23,14 +25,15 @@ object AppIcons {
     private val LINK = Regex("<link\\b[^>]*>", RegexOption.IGNORE_CASE)
     private val ATTRIBUTE = Regex("([a-zA-Z-]+)\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s>]+)")
 
-    /** En attendant l'icône officielle : la première lettre sur la couleur de l'appli. */
-    fun letter(context: Context, app: App): Bitmap {
-        val color = Catalog.entries(context).find { it.app.id == app.id }?.color
+    /** En attendant l'icône officielle : la première lettre sur la couleur de l'appli, adoucie. */
+    fun letter(context: Context, app: App, known: Int? = null): Bitmap {
+        val bright = known ?: Catalog.entries(context).find { it.app.id == app.id }?.color
             ?: Color.HSVToColor(floatArrayOf((app.id.hashCode() and 0xFFFF) % 360f, 0.55f, 0.55f))
+        val soft = blend(bright, 0xFF5A5C64.toInt(), 0.18f)
         val side = 256
         val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = Color.WHITE
+            color = Color.WHITE
             textAlign = Paint.Align.CENTER
             textSize = side * 0.5f
             typeface = context.resources.getFont(R.font.inter)
@@ -38,10 +41,18 @@ object AppIcons {
         }
         val letter = (app.name.firstOrNull { it.isLetterOrDigit() } ?: '•').uppercase()
         Canvas(bitmap).apply {
-            drawColor(color)
+            drawPaint(Paint().apply {
+                shader = LinearGradient(side * 0.22f, 0f, side * 0.78f, side.toFloat(), blend(soft, Color.WHITE, 0.08f), blend(soft, Color.BLACK, 0.34f), Shader.TileMode.CLAMP)
+                isDither = true
+            })
             drawText(letter, side / 2f, side / 2f - (paint.ascent() + paint.descent()) / 2, paint)
         }
         return bitmap
+    }
+
+    private fun blend(a: Int, b: Int, part: Float): Int {
+        fun mix(x: Int, y: Int) = (x + (y - x) * part).toInt()
+        return Color.rgb(mix(Color.red(a), Color.red(b)), mix(Color.green(a), Color.green(b)), mix(Color.blue(a), Color.blue(b)))
     }
 
     /** La vraie icône de [app], ou nul. À appeler hors du fil principal. */
@@ -139,6 +150,7 @@ object AppIcons {
     // Logiciels
 
     private fun program(linux: Linux, app: App): Bitmap? {
+        if (app.id == Apps.BRAVE.id) return file(linux, "/opt/brave.com/brave/product_logo_256.png")
         val name = Catalog.program(app.target)
         val icon = Catalog.programs(linux).filter { it.icon.isNotEmpty() && (it.command == app.target || Catalog.program(it.command) == name) }
             // Plusieurs fichiers lancent LibreOffice : le plus court est celui de la suite entière.

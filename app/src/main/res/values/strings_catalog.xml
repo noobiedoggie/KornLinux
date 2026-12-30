@@ -48,6 +48,7 @@
     <string name="catalog_nano">Modifier un texte simplement</string>
     <string name="catalog_ncdu">Voir ce qui prend de la place</string>
 
+    <string name="catalog_brave">Le navigateur Brave de PC, sans publicités</string>
     <string name="catalog_vscode">Écrire du code</string>
     <string name="catalog_libreoffice">Textes, tableaux et présentations</string>
     <string name="catalog_gimp">Retoucher des photos</string>

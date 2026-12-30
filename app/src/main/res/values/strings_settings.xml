@@ -100,7 +100,7 @@
     <string name="settings_boost_detail">À l’ouverture, ferme les applis d’Android en arrière-plan et lève la limite de programmes. Utilise l’appli gratuite Shizuku.</string>
     <string name="settings_boost_question">Ce mode ferme les applis d’Android en arrière-plan à chaque ouverture de KornLinux, et laisse Linux lancer plus de programmes. Shizuku va te demander l’autorisation.</string>
     <string name="settings_boost_waiting">En pause : Shizuku doit être démarré et autorisé. Touche ici.</string>
-    <string name="settings_boost_absent">Ce mode a besoin de Shizuku, une appli gratuite.</string>
+    <string name="settings_boost_absent">Il faut Shizuku, une appli gratuite.</string>
     <string name="settings_boost_stopped">Ouvre Shizuku et démarre-le, puis reviens ici.</string>
     <string name="settings_boost_refused">Shizuku n’a pas donné l’autorisation.</string>
     <string name="settings_boost_failed">Refusé. Active « Débogage USB (paramètres de sécurité) » dans les options pour les développeurs.</string>
@@ -112,10 +112,14 @@
     <string name="settings_focus_question">Android va afficher une liste : active KornLinux, puis reviens ici.</string>
     <string name="settings_focus_waiting">Pas encore actif : Android attend ton accord. Touche ici pour le donner.</string>
     <string name="settings_locked">Verrouillé</string>
-    <string name="settings_locked_detail">Bloque les menus d’Android et la sortie de KornLinux. Android demande confirmation à chaque ouverture. Pour quitter : balaie du bas vers le haut et maintiens.</string>
-    <string name="settings_locked_reminder">Pour quitter KornLinux : balaie du bas vers le haut et maintiens.</string>
-    <string name="settings_locked_blocks">Le mode Verrouillé bloque les autres applis.</string>
-    <string name="settings_locked_stop">Le couper</string>
+    <string name="settings_locked_detail">Les menus du haut et le geste du bas d’Android ne répondent plus. Ils reviennent dès que tu quittes KornLinux.</string>
+    <string name="settings_locked_reminder">Les menus d’Android sont bloqués. Pour sortir : touche l’heure, puis « Quitter KornLinux ».</string>
+    <string name="settings_locked_shizuku">Verrouiller sans confirmation</string>
+    <string name="settings_locked_shizuku_detail">Sans l’appli gratuite Shizuku, Android demande confirmation à chaque ouverture, et sa barre peut encore apparaître un instant.</string>
+    <string name="settings_exit">Quitter KornLinux</string>
+    <string name="settings_exit_detail">Ferme toutes les applis et rend le téléphone à Android.</string>
+    <string name="settings_exit_question">Quitter KornLinux ? Toutes ses applis vont se fermer.</string>
+    <string name="settings_exit_working">Claude travaille encore. Quitter KornLinux arrêtera son travail.</string>
 
     <string name="settings_about">À propos</string>
     <string name="settings_version">KornLinux %s</string>
@@ -135,7 +139,7 @@
     <string name="settings_license_ubuntu">Le système Linux. Chaque logiciel garde sa licence, dans le dossier /usr/share/doc. Ubuntu est une marque de Canonical.</string>
     <string name="settings_license_inter">La police de l’interface. Licence OFL 1.1.</string>
     <string name="settings_license_mono">La police du terminal. Licence OFL 1.1.</string>
-    <string name="settings_license_shizuku">Pour le mode performances. Licence MIT.</string>
+    <string name="settings_license_shizuku">Pour les modes Performances et Verrouillé. Licence MIT.</string>
     <string name="settings_license_webkit">Fait passer le navigateur pour un ordinateur. Licence Apache 2.0.</string>
     <string name="settings_license_kotlin">Le langage de KornLinux. Licence Apache 2.0.</string>
 

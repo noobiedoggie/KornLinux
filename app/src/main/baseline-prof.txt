@@ -1,0 +1,5 @@
+# Ce qu'Android compile dès l'installation : toute l'interface, le terminal et l'écran des logiciels Linux.
+HSPLorg/kornlinux/**;->**(**)**
+Lorg/kornlinux/**;
+HSPLcom/termux/**;->**(**)**
+Lcom/termux/**;

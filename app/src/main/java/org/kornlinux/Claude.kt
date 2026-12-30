@@ -10,12 +10,13 @@ import java.net.URL
 /** L'appli Claude officielle pour Linux et Claude Code, son secours. */
 object Claude {
     /**
+     * Le défilement suit déjà le doigt : celui de l'appli, qui l'adoucit encore, prendrait du retard.
      * Sans isolation : celle de l'appli ne marche ni dans PRoot ni pour cet utilisateur de Linux. Le dessin se fait sans
      * carte graphique, le trousseau garde la connexion, et les boîtes de fichiers restent celles de l'appli : celles du
      * bureau ont besoin d'un service qui ne marche pas ici.
      */
-    const val COMMAND = "claude-desktop --no-sandbox --disable-gpu --force-device-scale-factor=\$KORN_SCALE " +
-        "--gtk-version=3 --password-store=gnome-libsecret --xdg-portal-required-version=1000"
+    const val COMMAND = "claude-desktop --no-sandbox --disable-gpu --disable-smooth-scrolling " +
+        "--force-device-scale-factor=\$KORN_SCALE --gtk-version=3 --password-store=gnome-libsecret --xdg-portal-required-version=1000"
 
     private const val SITE = "https://downloads.claude.ai"
     private const val KEY = "/usr/share/keyrings/claude-desktop-archive-keyring.asc"
@@ -51,7 +52,10 @@ object Claude {
 
     private var sampledAt = 0L
     private var sampledTime = 0L
-    private var activeAt = 0L
+    @Volatile private var activeAt = 0L
+
+    /** La dernière réponse de [isWorking], sans rien mesurer : pour le fil principal. KeepAliveService la tient à jour. */
+    val busy get() = activeAt.let { it != 0L && SystemClock.elapsedRealtime() - it < 5 * 60_000 }
 
     /**
      * Vrai tant que Claude calcule : l'écran éteint ne doit alors rien couper. Appelable de n'importe quel fil.
@@ -67,7 +71,7 @@ object Claude {
             sampledAt = now
             sampledTime = time
         }
-        return activeAt != 0L && now - activeAt < 5 * 60_000
+        return busy
     }
 
     /** Temps de processeur pris par tous les processus de Claude, zéro s'il n'y en a pas. */

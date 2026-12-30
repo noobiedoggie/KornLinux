@@ -50,6 +50,10 @@ PY2
 # Cinq touches plus récentes que les définitions publiées par Ubuntu, absentes des téléphones.
 sed -i -E '/XF86XK_(ElectronicPrivacyScreenOn|ElectronicPrivacyScreenOff|ActionOnSelection|ContextualInsert|ContextualQuery) /d' "$CPP/lorie/xserver/InitInput.c"
 
+# KornLinux envoie tous les gestes comme ceux d'une souris : sans écran tactile déclaré, les sites et les logiciels voient un PC.
+sed -i -E '/^    (lorieTouch = |[A-Za-z]+\((NULL, )?lorieTouch, )/d' "$CPP/lorie/xserver/InitInput.c"
+! grep -E '^    .*\blorieTouch\b' "$CPP/lorie/xserver/InitInput.c"
+
 # Le port réseau de Termux:X11 ne sert qu'à prévenir une autre appli : ici tout est dans la même.
 sed -i 's/^    host->setDocumentTag(tag);$/&\n    if (host) return;/' "$CPP/lorie/cmdentrypoint.cpp"
 grep -q "if (host) return;" "$CPP/lorie/cmdentrypoint.cpp"
