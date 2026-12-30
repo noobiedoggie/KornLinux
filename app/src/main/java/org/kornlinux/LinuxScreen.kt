@@ -84,7 +84,11 @@ class LinuxScreen(shell: Shell, app: App, private var argument: String?) : Scree
         }
 
         /** Le serveur s'est arrêté seul : ses logiciels sont perdus avec lui. */
-        override fun onServiceDisconnected(name: ComponentName) { if (!closed) fail() }
+        override fun onServiceDisconnected(name: ComponentName) {
+            if (closed) return
+            linux.log("${app.name} : écran graphique arrêté")
+            if (process == null) fail() else crashed()
+        }
     }
 
     init {
@@ -144,6 +148,8 @@ class LinuxScreen(shell: Shell, app: App, private var argument: String?) : Scree
                 if (closed) return@post
                 linux.log("${app.name} : code $code après $lived ms")
                 when {
+                    // Arrêté net par quelqu'un d'autre : presque toujours Android, et réparer l'appli n'y changerait rien.
+                    code == 128 + OsConstants.SIGKILL && ProcessLimit.applies(context) -> { ProcessLimit.explain(shell, app); shell.close(this) }
                     code != 0 && lived < 60_000 -> fail()
                     // 128 et plus : arrêté par un signal, donc planté et pas quitté.
                     code >= 128 -> crashed()
@@ -151,11 +157,21 @@ class LinuxScreen(shell: Shell, app: App, private var argument: String?) : Scree
                 }
             }
         }
+        // Le temps que le logiciel lance tous ses programmes.
+        postDelayed(count, 25_000)
         if (isClaude) {
             if (!shell.options.isolationSeen) {
                 shell.notice(context.getString(R.string.claude_isolation), context.getString(R.string.understood)) { shell.options.isolationSeen = true }
             }
             if (opened != argument) openFolder(argument!!)
+        }
+    }
+
+    private val count = object : Runnable {
+        override fun run() {
+            if (closed || !ProcessLimit.applies(context)) return
+            if (visible) ProcessLimit.check(shell)
+            postDelayed(this, 60_000)
         }
     }
 
@@ -443,7 +459,7 @@ class LinuxScreen(shell: Shell, app: App, private var argument: String?) : Scree
     override fun onClose() {
         closed = true
         // Un arrêt programmé ici figerait le logiciel pendant qu'il se ferme.
-        listOf(pause, resize, applyField, empty).forEach { removeCallbacks(it) }
+        listOf(pause, resize, applyField, empty, count).forEach { removeCallbacks(it) }
         if (number == null) return
         Bus.screens.remove(":$number")
         closing += number

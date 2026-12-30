@@ -28,6 +28,8 @@ class PerformanceService : IPerformance.Stub() {
         if (lifted) run("/system/bin/settings", "put", "global", PROCESS_LIMIT, "false")
         else run("/system/bin/settings", "delete", "global", PROCESS_LIMIT)
 
+    override fun keyboard(id: String) = run("/system/bin/ime", "enable", id) ?: run("/system/bin/ime", "set", id)
+
     /** Android rend tout seul ses menus quand ce jeton disparaît : même un arrêt brutal ne laisse pas le téléphone bloqué. */
     private val token = Binder()
 
@@ -160,25 +162,38 @@ object Performance {
     fun open(shell: Shell) {
         if (opened) return
         opened = true
-        whenReady { if (isAllowed()) if (shell.options.performance) activate(shell) else restore(shell) }
+        whenReady {
+            if (!isAllowed()) return@whenReady
+            if (shell.options.performance) activate(shell)
+            if (shell.options.unlimited) lift(shell) else restore(shell)
+        }
     }
 
-    /** Ferme les applis d'Android en arrière-plan et lève la limite de programmes. [done] reçoit l'erreur, ou null. */
-    fun activate(shell: Shell, done: (String?) -> Unit = {}) = call(shell, "ouverture", { service ->
-        val closed = service.closeApps()
+    /** Ferme les applis d'Android en arrière-plan. [done] reçoit l'erreur, ou null. */
+    fun activate(shell: Shell, done: (String?) -> Unit = {}) = call(shell, "ouverture", { it.closeApps() }, done)
+
+    /** Lève la limite de programmes, sans question. [done] reçoit l'erreur, ou null. */
+    fun lift(shell: Shell, done: (String?) -> Unit = {}) {
         // Déjà levée par l'utilisateur : ce ne sera pas à KornLinux de la remettre.
-        val lifted = if (isLimitLifted(shell.activity)) null else service.liftProcessLimit(true).also {
-            if (it == null) Modes.state(shell.activity).edit().putBoolean(LIFTED, true).apply()
+        if (!ProcessLimit.applies(shell.activity)) return done(null)
+        call(shell, "limite", { it.liftProcessLimit(true) }) { error ->
+            if (error == null) Modes.state(shell.activity).edit().putBoolean(LIFTED, true).apply()
+            done(error)
         }
-        closed ?: lifted
-    }, done)
+    }
 
     /** Remet la limite d'Android si c'est KornLinux qui l'avait levée. */
-    fun restore(shell: Shell) {
+    fun restore(shell: Shell, done: (String?) -> Unit = {}) {
         val store = Modes.state(shell.activity)
-        if (!store.getBoolean(LIFTED, false) || state(shell.activity) != State.READY) return
-        call(shell, "fermeture", { it.liftProcessLimit(false) }) { error -> if (error == null) store.edit().remove(LIFTED).apply() }
+        if (!store.getBoolean(LIFTED, false) || state(shell.activity) != State.READY) return done(null)
+        call(shell, "fermeture", { it.liftProcessLimit(false) }) { error ->
+            if (error == null) store.edit().remove(LIFTED).apply()
+            done(error)
+        }
     }
+
+    /** Choisit le clavier [id], sans question. [done] reçoit l'erreur, ou null. */
+    fun keyboard(shell: Shell, id: String, done: (String?) -> Unit) = call(shell, "clavier", { it.keyboard(id) }, done)
 
     private fun service(name: String) = Shizuku.UserServiceArgs(ComponentName(BuildConfig.APPLICATION_ID, PerformanceService::class.java.name))
         .daemon(false).processNameSuffix(name).tag(name).version(BuildConfig.VERSION_CODE)

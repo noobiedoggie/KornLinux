@@ -136,6 +136,11 @@ class SettingsScreen(shell: Shell, app: App, argument: String?) : Screen(shell, 
                 if (Performance.state(context) == Performance.State.REFUSED) Performance.request { granted -> refresh(); if (granted) Modes.lock(shell) }
                 else openShizuku()
             }
+        main.toggle(R.string.settings_keyboard, s(R.string.settings_keyboard_detail), options.smallKeyboard) {
+            options.smallKeyboard = it
+            if (it) SmallKeyboard.activate(shell) else SmallKeyboard.stop(shell)
+        }
+        if (options.smallKeyboard && !SmallKeyboard.isActive(context)) main.row(s(R.string.settings_keyboard_waiting)) { SmallKeyboard.activate(shell) }
         main.row(s(R.string.settings_exit), s(R.string.settings_exit_detail), ::exit)
 
         main.group(R.string.settings_about)
@@ -160,13 +165,15 @@ class SettingsScreen(shell: Shell, app: App, argument: String?) : Screen(shell, 
                 launch(Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")), details)
             }
         }
-        // Cette limite existe depuis Android 12.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) when {
-            Performance.isLimitLifted(context) -> row(s(R.string.settings_limit), s(R.string.settings_limit_lifted))
-            Settings.Global.getInt(context.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1 ->
-                row(s(R.string.settings_limit), s(R.string.settings_limit_detail)) { launch(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
-            else -> row(s(R.string.settings_limit), s(R.string.settings_limit_developer)) { launch(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)) }
-        }
+        val limited = ProcessLimit.applies(context)
+        if (Performance.state(context) == Performance.State.READY && (limited || options.unlimited))
+            toggle(R.string.settings_limit, s(R.string.settings_limit_toggle), !limited) { on ->
+                options.unlimited = on
+                val done = { error: String? -> refresh(); if (error != null) ProcessLimit.ask(shell) }
+                if (on) Performance.lift(shell, done) else Performance.restore(shell, done)
+            }
+        else if (limited) row(s(R.string.settings_limit), s(R.string.settings_limit_detail)) { ProcessLimit.ask(shell) }
+        else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) row(s(R.string.settings_limit), s(R.string.settings_limit_lifted))
         if (!context.getSystemService(NotificationManager::class.java).areNotificationsEnabled())
             row(s(R.string.settings_notifications), s(R.string.settings_notifications_detail)) {
                 launch(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName), details)
@@ -349,7 +356,6 @@ class SettingsScreen(shell: Shell, app: App, argument: String?) : Screen(shell, 
     private fun boost(on: Boolean) {
         if (!on) {
             options.performance = false
-            Performance.restore(shell)
             return refresh()
         }
         when (Performance.state(context)) {
@@ -392,7 +398,7 @@ class SettingsScreen(shell: Shell, app: App, argument: String?) : Screen(shell, 
         if (!opened) shell.notice(s(R.string.settings_no_screen))
     }
 
-    private fun exit() = activity.confirm(s(if (Claude.busy) R.string.settings_exit_working else R.string.settings_exit_question), s(R.string.settings_quit)) { Modes.quit(shell) }
+    private fun exit() = Modes.confirmQuit(shell)
 
     // Licences
 

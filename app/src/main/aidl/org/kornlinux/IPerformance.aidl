@@ -8,4 +8,6 @@ interface IPerformance {
     String liftProcessLimit(boolean lifted) = 2;
     /** Bloque les menus et les gestes d'Android sur la tâche [task] ; -1 rend tout. */
     String guard(int task) = 3;
+    /** Permet et choisit le clavier [id]. */
+    String keyboard(String id) = 4;
 }

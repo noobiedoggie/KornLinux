@@ -138,7 +138,9 @@ class MainActivity : Activity(), Shell {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         notice = row
-        stage.addView(row, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = stage.dp(48) })
+        stage.addView(row, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = stage.dp(if (openKeyboard > 0) 12 else 48) + openKeyboard     // jamais caché derrière le clavier
+        })
         row.alpha = 0f
         row.scaleX = 0.94f
         row.scaleY = 0.94f
@@ -225,7 +227,10 @@ class MainActivity : Activity(), Shell {
             val used: Insets = insets.getInsets(WindowInsets.Type.displayCutout())
             val corners = view.dp(20)     // coins arrondis de l'écran
             view.setPadding(maxOf(used.left, corners), used.top, maxOf(used.right, corners), used.bottom)
-            desk?.keyboard(keyboard(insets))
+            desk?.let {
+                it.keyboard(keyboard(insets))
+                if (insets.isVisible(WindowInsets.Type.ime())) SmallKeyboard.suggest(this)
+            }
             // Certains téléphones remettent les barres après un message ou une question d'Android.
             if (insets.isVisible(WindowInsets.Type.statusBars()) || insets.isVisible(WindowInsets.Type.navigationBars())) view.postDelayed(::hideBars, 150)
             WindowInsets.CONSUMED
@@ -252,6 +257,8 @@ class MainActivity : Activity(), Shell {
         hideBars()
     }
 
+    private val openKeyboard get() = stage.rootWindowInsets?.let(::keyboard) ?: 0
+
     /** Hauteur prise par le clavier au bas du bureau. */
     private fun keyboard(insets: WindowInsets) =
         (insets.getInsets(WindowInsets.Type.ime()).bottom - insets.getInsets(WindowInsets.Type.displayCutout()).bottom).coerceAtLeast(0)
@@ -267,7 +274,18 @@ class MainActivity : Activity(), Shell {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) return
         hideBars()
-        Modes.lock(this)
+        // La suite d'un réglage commencé dans Android d'abord : le verrou attend que sa question se referme.
+        val asks = away && (SmallKeyboard.resume(this) || ProcessLimit.resume(this))
+        away = false
+        if (!asks) Modes.lock(this)
+    }
+
+    /** Un écran d'Android est passé devant. Une fenêtre qui se ferme rend aussi la main, mais ce n'est pas un retour. */
+    private var away = false
+
+    override fun onPause() {
+        away = true
+        super.onPause()
     }
 
     override fun onStart() {

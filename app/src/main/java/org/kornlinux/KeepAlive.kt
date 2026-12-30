@@ -135,7 +135,8 @@ object Modes {
         lock(shell)
         if (isLocked(shell.activity)) explain(shell)
         Performance.open(shell)
-        suggestBattery(shell)
+        SmallKeyboard.enter(shell)
+        if (!suggestBattery(shell)) suggestLimit(shell, 60)
     }
 
     /** KornLinux passe derrière ou se ferme : remet les réglages du téléphone. */
@@ -230,6 +231,11 @@ object Modes {
         pause(shell)
     }
 
+    /** Demande avant de tout fermer : un travail de Claude serait perdu. */
+    fun confirmQuit(shell: Shell) = shell.activity.run {
+        confirm(getString(if (Claude.busy) R.string.settings_exit_working else R.string.settings_exit_question), getString(R.string.settings_quit)) { quit(shell) }
+    }
+
     /** Ferme KornLinux et tout ce qui tourne dans Linux. */
     fun quit(shell: Shell) {
         pause(shell)
@@ -240,14 +246,22 @@ object Modes {
         shell.activity.window.decorView.postDelayed({ if (!shell.activity.isDestroyed) action() }, delay)
     }
 
-    /** Proposé une seule fois, au premier lancement ; ensuite, c'est dans les réglages. */
-    private fun suggestBattery(shell: Shell) {
+    /** Proposé une seule fois, au premier lancement ; ensuite, c'est dans les réglages. Vrai si la question vient d'être posée. */
+    private fun suggestBattery(shell: Shell): Boolean {
         val store = state(shell.activity)
-        if (store.getBoolean("batterie proposée", false)) return
+        if (store.getBoolean("batterie proposée", false)) return false
         store.edit().putBoolean("batterie proposée", true).apply()
-        if (!KeepAlive.isUnrestricted(shell.activity)) shell.activity.confirm(
-            shell.activity.getString(R.string.settings_battery_question), shell.activity.getString(R.string.settings_allow)
-        ) { runCatching { shell.activity.startActivity(KeepAlive.unrestrictedRequest(shell.activity)) } }
+        if (KeepAlive.isUnrestricted(shell.activity)) return false
+        shell.activity.confirm(shell.activity.getString(R.string.settings_battery_question), shell.activity.getString(R.string.settings_allow)) {
+            runCatching { shell.activity.startActivity(KeepAlive.unrestrictedRequest(shell.activity)) }
+        }
+        return true
+    }
+
+    /** Une question à la fois : celle d'Android sur l'épinglage passe d'abord. */
+    private fun suggestLimit(shell: Shell, tries: Int): Unit = later(shell, 2500) {
+        if (tries > 0 && shell.options.locked && !isLocked(shell.activity)) suggestLimit(shell, tries - 1)
+        else if (shell.activity.hasWindowFocus()) ProcessLimit.suggest(shell)
     }
 
     /** Ce que KornLinux retient de lui-même, à part des réglages : cela ne va pas dans la sauvegarde. */

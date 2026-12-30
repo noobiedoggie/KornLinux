@@ -1,5 +1,6 @@
 package org.kornlinux
 
+import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
 import android.os.Environment
@@ -266,9 +267,17 @@ class Linux(private val context: Context) {
     /** Journal à copier, avec de quoi identifier le téléphone. */
     fun journal(): String {
         val lines = if (log.exists()) log.readText().takeLast(60_000) else ""
+        val limit = if (ProcessLimit.applies(context)) "limite d'Android active" else "sans limite"
         return "KornLinux ${BuildConfig.VERSION_NAME} · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} " +
-            "(${Build.DISPLAY}) · noyau ${System.getProperty("os.version")} · ${home.usableSpace shr 20} Mo libres\n\n$lines"
+            "(${Build.DISPLAY}) · noyau ${System.getProperty("os.version")} · ${home.usableSpace shr 20} Mo libres · ${ProcessLimit.count()} programmes, $limit\n${exits()}\n$lines"
     }
+
+    /** Les derniers arrêts des processus de KornLinux, et leur raison selon Android. */
+    private fun exits() = runCatching {
+        context.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 8).joinToString("") {
+            "Arrêt %tF %<tT · ${it.processName} · raison ${it.reason}, état ${it.status}, ${it.rss shr 10} Mo · ${it.description.orEmpty()}\n".format(it.timestamp)
+        }
+    }.getOrDefault("")
 
     companion object {
         private const val PHONE = "/root/Telephone"

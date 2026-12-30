@@ -45,6 +45,8 @@ Dans `app/src/main/java/org/kornlinux/` :
 | `CatalogScreen.kt`, `Catalog.kt`, `Installer.kt`, `AppIcons.kt` | Catalogue, installation, suppression, icônes |
 | `SettingsScreen.kt`, `Backup.kt`, `Work.kt` | Réglages, sauvegarde, travaux longs |
 | `KeepAlive.kt`, `Performance.kt` | Travail en arrière-plan, modes, menus d'Android bloqués, Shizuku |
+| `ProcessLimit.kt` | Limite de 32 programmes d'Android : prévenir et la faire lever |
+| `KeyboardService.kt`, `SmallKeyboard.kt` | Petit clavier, dans son propre processus, et son activation |
 | `GestureLayer.kt`, `LogoView.kt` | Gestes au doigt, logo K |
 
 Ailleurs :

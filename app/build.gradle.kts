@@ -19,8 +19,8 @@ android {
         minSdk = 30
         // À partir de 29, Android interdit de lancer des programmes installés après coup.
         targetSdk = 28
-        versionCode = 8
-        versionName = "1.1.1"
+        versionCode = 9
+        versionName = "1.1.2"
         ndk { abiFilters += abi }
     }
     signingConfigs {

@@ -42,6 +42,14 @@ class HomeView(private val shell: Shell, private val desk: Desk) : GestureLayer(
         contentDescription = context.getString(R.string.desk_add)
         setOnClickListener { shell.open(Apps.CATALOG) }
     }
+    /** Toujours sous les yeux : en mode Verrouillé, les gestes d'Android ne font pas sortir de KornLinux. */
+    private val quit = ImageView(context).apply {
+        setImageResource(R.drawable.ic_desk_quit)
+        imageTintList = ColorStateList.valueOf(Ui.GREY)
+        scaleType = ImageView.ScaleType.CENTER
+        contentDescription = context.getString(R.string.settings_exit)
+        setOnClickListener { Modes.confirmQuit(shell) }
+    }
     /** Déplacement à deux doigts, suivi par GestureLayer ; sinon c'est le doigt posé après « Déplacer ». */
     private var grabbed = false
     private var following = false
@@ -53,6 +61,7 @@ class HomeView(private val shell: Shell, private val desk: Desk) : GestureLayer(
     init {
         addView(clock, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(10) })
         addView(plus, LayoutParams(dp(48), dp(48), Gravity.BOTTOM or Gravity.END))
+        addView(quit, LayoutParams(dp(48), dp(48), Gravity.BOTTOM or Gravity.START))
         grid.onPage = ::invalidate
         sync()
     }
@@ -397,7 +406,7 @@ class IconGrid(context: Context) : ViewGroup(context) {
         /** Marge entre les icônes, en part de leur taille. */
         const val GAP = 0.25f
         const val LIFT = 1.12f
-        // En dp : plus petite icône, place de l'heure en haut, du repère de page en bas, du bouton + sur les côtés.
+        // En dp : plus petite icône, place de l'heure en haut, du repère de page en bas, des boutons sur les côtés.
         const val SMALLEST = 56
         const val TOP = 62
         const val BOTTOM = 16

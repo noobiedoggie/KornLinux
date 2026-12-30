@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.SystemClock
 import android.text.Html
@@ -36,8 +37,7 @@ object AppIcons {
             color = Color.WHITE
             textAlign = Paint.Align.CENTER
             textSize = side * 0.5f
-            typeface = context.resources.getFont(R.font.inter)
-            fontVariationSettings = "'wght' 600"
+            typeface = bold(context)
         }
         val letter = (app.name.firstOrNull { it.isLetterOrDigit() } ?: '•').uppercase()
         Canvas(bitmap).apply {
@@ -49,6 +49,14 @@ object AppIcons {
         }
         return bitmap
     }
+
+    /** Préparer cette graisse de la police prend plus de temps que dessiner l'icône : une seule fois suffit. */
+    @Synchronized private fun bold(context: Context) = bold ?: Paint().run {
+        typeface = context.resources.getFont(R.font.inter)
+        fontVariationSettings = "'wght' 600"
+        typeface.also { bold = it }
+    }
+    private var bold: Typeface? = null
 
     private fun blend(a: Int, b: Int, part: Float): Int {
         fun mix(x: Int, y: Int) = (x + (y - x) * part).toInt()

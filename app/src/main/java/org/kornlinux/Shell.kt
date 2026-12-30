@@ -66,11 +66,17 @@ class Options(context: Context) {
     /** Ferme les applis d'Android à l'ouverture, avec Shizuku. */
     var performance by flag("performances", false)
 
+    /** Lève la limite de programmes d'Android, avec Shizuku : sans cela, il arrête les logiciels Linux au hasard. */
+    var unlimited by flag("programmes", true)
+
     /** Mode Concentration : notifications masquées, sauf appels et alarmes. */
     var focus by flag("concentration", false)
 
     /** Mode Verrouillé : les menus et les gestes d'Android ne répondent plus. */
     var locked by flag("bloque", true)
+
+    /** Le clavier de KornLinux, plus bas que celui du téléphone. */
+    var smallKeyboard by flag("petit clavier", true)
 
     /** L'avertissement sur l'isolation de Claude a été lu. */
     var isolationSeen by flag("isolation", false)

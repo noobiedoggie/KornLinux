@@ -133,7 +133,8 @@ object Backup {
 
             add(HEADER, JSONObject().put("version", 1).put("size", total).toString().byteInputStream())
             add(OPTIONS, JSONObject().put("taille", options.size).put("net", options.sharp).put("performances", options.performance)
-                .put("concentration", options.focus).put("bloque", options.locked).toString().byteInputStream())
+                .put("concentration", options.focus).put("bloque", options.locked)
+                .put("petit clavier", options.smallKeyboard).put("programmes", options.unlimited).toString().byteInputStream())
             File(context.filesDir, "applis.json").takeIf { it.exists() }?.let { add(APPS, it.inputStream()) }
             File(context.filesDir, "icones").listFiles().orEmpty().filter { it.name.matches(ICON) }.forEach { add(ICONS + it.name, it.inputStream()) }
 
@@ -330,6 +331,8 @@ object Backup {
             options.performance = it.optBoolean("performances", options.performance)
             options.focus = it.optBoolean("concentration", options.focus)
             options.locked = it.optBoolean("bloque", options.locked)
+            options.smallKeyboard = it.optBoolean("petit clavier", options.smallKeyboard)
+            options.unlimited = it.optBoolean("programmes", options.unlimited)
         }
         content.apps.forEach { app ->
             content.bitmaps[app.id]?.let { Apps.saveIcon(app, it) }

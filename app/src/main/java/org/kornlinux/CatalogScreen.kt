@@ -37,6 +37,9 @@ class CatalogScreen(shell: Shell, app: App, argument: String?) : Screen(shell, a
     private val icons = mutableMapOf<String, Drawable>()
     private var columns = 0
     private var closed = false
+    private var loading = false
+    /** Les icônes sont dessinées : la liste peut se construire sans retenir l'écran. */
+    private var ready = false
 
     /** La fiche ouverte et son bouton. */
     private var sheet: View? = null
@@ -77,7 +80,6 @@ class CatalogScreen(shell: Shell, app: App, argument: String?) : Screen(shell, a
         })
         Apps.listeners += onApps
         Installer.listeners += onProgress
-        load()
     }
 
     private inner class SearchField : GestureLayer(context, search) {
@@ -115,16 +117,27 @@ class CatalogScreen(shell: Shell, app: App, argument: String?) : Screen(shell, a
 
     /** Un logiciel a pu être installé à la main depuis la dernière fois. */
     private fun load() {
+        if (loading) return
+        loading = true
+        val drawn = icons.keys.toSet()
         thread {
+            fun draw(all: List<CatalogEntry>) = all.filter { it.app.id !in drawn }.associate { it.app.id to newIcon(it) }
+            val first = draw(entries)
+            post { icons += first; if (!ready) { ready = true; build() } }
             val found = runCatching { Catalog.present(context, shell.linux) }.onFailure { shell.linux.log("Logiciels de Linux : $it") }.getOrDefault(emptyList())
-            post { if (!closed) { present = found; build() } }
+            val more = draw(found)
+            post {
+                loading = false
+                icons += more
+                if (found.map { it.app.id } != present.map { it.app.id }) { present = found; build() }
+            }
         }
     }
 
     // Liste
 
     private fun build() {
-        if (columns == 0 || closed) return
+        if (columns == 0 || closed || !ready) return
         list.removeAllViews()
         val typed = search.text.toString().trim()
         val query = Catalog.plain(typed)
@@ -151,11 +164,11 @@ class CatalogScreen(shell: Shell, app: App, argument: String?) : Screen(shell, a
         section(R.string.catalog_present, others)
     }
 
-    private fun icon(entry: CatalogEntry) = icons.getOrPut(entry.app.id) {
-        if (Apps.iconFile(entry.app).exists()) Apps.icon(context, entry.app)
-        else if (entry.app.id == Apps.BRAVE.id) Apps.icon(context, entry.app)
+    private fun icon(entry: CatalogEntry) = icons.getOrPut(entry.app.id) { newIcon(entry) }
+
+    private fun newIcon(entry: CatalogEntry): Drawable =
+        if (entry.app.id == Apps.BRAVE.id || Apps.iconFile(entry.app).exists()) Apps.icon(context, entry.app)
         else BitmapDrawable(resources, entry.icon ?: AppIcons.letter(context, entry.app, entry.color.takeIf { it != 0 }))
-    }
 
     private fun section(title: Int, cells: List<View>) {
         if (cells.isEmpty()) return
